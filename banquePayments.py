@@ -134,7 +134,8 @@ def analyser(dossier):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Classe les transactions des relevés PDF CIBC.')
-    parser.add_argument('--folder-id', default='1sMhJ0d8IRWCSrEIsqQZdphciwUXJaU2b',
+    # On fait pointer l'argument par défaut directement vers la variable globale GitHub
+    parser.add_argument('--folder-id', default=os.environ.get("GD_CIBC_FOLDERID"),
                         help='ID du dossier Google Drive CIBC')
     parser.add_argument('--local-dir', default='CIBC',
                         help='Dossier local de destination')
