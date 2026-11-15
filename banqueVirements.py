@@ -1,18 +1,46 @@
 import argparse
 import io
+import json
 import re
 import sys
+import warnings
 from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 
 from pypdf import PdfReader
+from gdrive_utils import telecharger_dossier_drive
+
+# Masquer les avertissements de polices PDF
+warnings.filterwarnings("ignore", message=".*FontBBox.*")
 
 VIREMENT = re.compile(r'Internet Banking E-', re.IGNORECASE)
 REFERENCE = re.compile(r'TRANSFER\s*(\d+)', re.IGNORECASE)
 COMPTE = re.compile(r'\d[\d*]*\*+[\d*]*')
 MONTANT = re.compile(r'\$\s*([\d,]+\.\d{2})')
 DATE = re.compile(r'^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d', re.IGNORECASE)
+
+
+def charger_config():
+    config_path = Path(__file__).resolve().parent / 'config.json'
+    if not config_path.is_file():
+        return None
+    with open(config_path, 'r', encoding='utf-8') as f:
+        return json.load(f)
+
+
+def trouver_unite(personne, config):
+    if not config or 'unites' not in config:
+        return None, None
+    
+    texte_cible = personne.lower()
+    for numero_unite, info in config['unites'].items():
+        mots_cles = info.get('mots_cles_recherche', [])
+        proprietaire = info.get('proprietaire_principal', f'Unité {numero_unite}')
+        for mot in mots_cles:
+            if mot.lower() in texte_cible:
+                return numero_unite, proprietaire
+    return None, None
 
 
 def lignes_pdf(source):
@@ -67,31 +95,54 @@ def extraire_virements(source, nom_fichier):
     return transactions, anomalies
 
 
-def afficher_resultats(transactions, anomalies):
+def afficher_resultats(transactions, anomalies, afficher_details=False):
+    config = charger_config()
     resultats = defaultdict(list)
     references = {}
+    
     for reference, personne, montant, fichier in transactions:
         if reference in references:
             anomalies.append(f'{fichier} : référence {reference} déjà présente dans {references[reference]} ; doublon ignoré')
             continue
         references[reference] = fichier
-        resultats[personne].append(montant)
+        
+        # Association intelligente via config.json et mots_cles_recherche
+        num_unite, proprio = trouver_unite(personne, config)
+        if num_unite:
+            cle_groupe = f"Unité {num_unite} ({proprio})"
+        else:
+            cle_groupe = f"Non rattaché ({personne})"
+            anomalies.append(f'{fichier} : virement Interac de {montant} $ ({personne}, réf. {reference}) ne correspond à aucun mot-clé dans config.json')
+            
+        resultats[cle_groupe].append((reference, personne, montant, fichier))
 
-    print('\nRÉSULTAT DES VIREMENTS INTERAC PAR PERSONNE')
-    for personne, montants in sorted(resultats.items()):
-        print(f'\nPersonne : {personne}')
-        print(f'  Nombre : {len(montants)}')
-        print(f'  Montants : {", ".join(f"{m:,.2f} $" for m in montants)}')
-        print(f'  Total : {sum(montants):,.2f} $')
-    print(f'\nNOMBRE TOTAL : {len(references)}')
-    print(f'TOTAL GÉNÉRAL : {sum((sum(m) for m in resultats.values()), Decimal(0)):,.2f} $')
+    if afficher_details:
+        for groupe, items in sorted(resultats.items()):
+            print(f'\n--- {groupe.upper()} ---')
+            for ref, pers, montant, fichier in items:
+                print(f"  Réf: {ref} | {montant:+,.2f} $ | {pers} | {fichier}")
+            total_groupe = sum(m[2] for m in items)
+            print(f"  Nombre : {len(items)} ; Total : {total_groupe:,.2f} $")
+
+    print('\nRÉSULTAT DES VIREMENTS INTERAC PAR UNITÉ')
+    total_general = Decimal(0)
+    for groupe, items in sorted(resultats.items()):
+        total_groupe = sum(m[2] for m in items)
+        total_general += total_groupe
+        montant_fmt = f'{total_groupe:,.2f}'.replace(',', ' ').replace('.', ',')
+        print(f'  {groupe} : {montant_fmt} $ ({len(items)} virement(s))')
+        
+    print(f'\nNOMBRE TOTAL DE VIREMENTS : {len(references)}')
+    total_gen_fmt = f'{total_general:,.2f}'.replace(',', ' ').replace('.', ',')
+    print(f'TOTAL GÉNÉRAL : {total_gen_fmt} $')
+    
     if anomalies:
         print('\nÀ VÉRIFIER :', file=sys.stderr)
         for anomalie in anomalies:
             print(f'  - {anomalie}', file=sys.stderr)
 
 
-def extraire_virements_cibc(dossier_pdf):
+def extraire_virements_cibc(dossier_pdf, afficher_details=False):
     dossier = Path(dossier_pdf).expanduser()
     if not dossier.is_dir():
         raise ValueError(f'Dossier introuvable : {dossier}')
@@ -100,66 +151,36 @@ def extraire_virements_cibc(dossier_pdf):
         raise ValueError(f'Aucun PDF trouvé dans {dossier}')
     transactions, anomalies = [], []
     for fichier in fichiers:
-        print(f'Analyse : {fichier.name}')
+        print(f'Analyse : {fichier.name}', file=sys.stderr)
         try:
             trouves, erreurs = extraire_virements(fichier, fichier.name)
             transactions.extend(trouves)
             anomalies.extend(erreurs)
         except Exception as erreur:
             anomalies.append(f'{fichier.name} : lecture impossible ({erreur})')
-    afficher_resultats(transactions, anomalies)
-    return transactions, anomalies
-
-
-def lister_drive(service, requete):
-    fichiers = []
-    token = None
-    while True:
-        page = service.files().list(q=requete, pageSize=100, pageToken=token,
-                                    fields='nextPageToken, files(id, name)').execute()
-        fichiers.extend(page.get('files', []))
-        token = page.get('nextPageToken')
-        if not token:
-            return fichiers
-
-
-def analyser_cibc_drive(service_drive, nom_dossier_parent='CIBC'):
-    from googleapiclient.http import MediaIoBaseDownload
-
-    nom = nom_dossier_parent.replace('\\', '\\\\').replace("'", "\\'")
-    dossiers = lister_drive(service_drive, f"mimeType = 'application/vnd.google-apps.folder' and name = '{nom}' and trashed = false")
-    if len(dossiers) != 1:
-        raise ValueError(f'{len(dossiers)} dossiers nommés {nom_dossier_parent!r} trouvés ; il en faut un seul.')
-    fichiers = lister_drive(service_drive, f"'{dossiers[0]['id']}' in parents and mimeType = 'application/pdf' and trashed = false")
-    if not fichiers:
-        raise ValueError('Aucun PDF trouvé dans le dossier Drive.')
-    transactions, anomalies = [], []
-    for fichier in fichiers:
-        print(f"Analyse : {fichier['name']}")
-        try:
-            buffer = io.BytesIO()
-            telechargement = MediaIoBaseDownload(buffer, service_drive.files().get_media(fileId=fichier['id']))
-            termine = False
-            while not termine:
-                _, termine = telechargement.next_chunk()
-            buffer.seek(0)
-            trouves, erreurs = extraire_virements(buffer, fichier['name'])
-            transactions.extend(trouves)
-            anomalies.extend(erreurs)
-        except Exception as erreur:
-            anomalies.append(f"{fichier['name']} : lecture impossible ({erreur})")
-    afficher_resultats(transactions, anomalies)
+    afficher_resultats(transactions, anomalies, afficher_details=afficher_details)
     return transactions, anomalies
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Analyse les virements Interac des PDF CIBC dans un dossier local.')
-    parser.add_argument('dossier', nargs='?', default=Path(__file__).resolve().parent.parent / 'CIBC',
-                        help='Dossier contenant les PDF CIBC (par défaut : dossier CIBC voisin de ce script)')
+    parser = argparse.ArgumentParser(description='Analyse les virements Interac des PDF CIBC.')
+    parser.add_argument('dossier', nargs='?', default="CIBC",
+                        help='Nom du dossier Google Drive ou chemin local')
+    parser.add_argument('--details', action='store_true',
+                        help='Afficher le détail de chaque virement')
     args = parser.parse_args()
+    
     try:
-        _, anomalies = extraire_virements_cibc(args.dossier)
+        dossier_path = Path(args.dossier)
+        if dossier_path.is_dir():
+            dossier_cible = dossier_path
+        else:
+            print(f"Téléchargement du dossier '{args.dossier}' depuis Google Drive...", file=sys.stderr)
+            dossier_cible = telecharger_dossier_drive(args.dossier)
+
+        _, anomalies = extraire_virements_cibc(dossier_cible, afficher_details=args.details)
         if anomalies:
             sys.exit(1)
-    except ValueError as erreur:
-        parser.exit(1, f'Erreur : {erreur}\n')
+    except Exception as erreur:
+        print(f'Erreur : {erreur}', file=sys.stderr)
+        sys.exit(1)
