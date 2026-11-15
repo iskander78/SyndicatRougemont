@@ -1,0 +1,49 @@
+name: Manual Transaction Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Date (laisser vide pour aujourd''hui)'
+        required: false
+        type: string
+      unit:
+        description: 'Unité (ex: 505)'
+        required: true
+        default: '505'
+        type: string
+      amount:
+        description: 'Montant en $ (ex: 100.00 ou -50.00)'
+        required: true
+        type: string
+      comment:
+        description: 'Commentaire / Description'
+        required: true
+        default: 'Paiement / Virement'
+        type: string
+
+jobs:
+  run-transaction:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v3
+
+      - name: Configurer Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Installer les dépendances
+        run: |
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Exécuter la transaction
+        env:
+          GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
+        run: |
+          DATE_VAL="${{ github.event_inputs.date }}"
+          if [ -z "$DATE_VAL" ]; then
+            DATE_VAL=$(date +%Y-%m-%d)
+          fi
+          python3 accounting.py "$DATE_VAL" "${{ github.event_inputs.unit }}" "${{ github.event_inputs.amount }}" "${{ github.event_inputs.comment }}"
