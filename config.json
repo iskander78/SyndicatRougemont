@@ -29,7 +29,8 @@
                 "tagiyev",
                 "ianisevscaia"
             ],
-            "solde_courant": -569.0
+            "solde_courant": -569.0,
+            "exceptions_depots": []
         },
         "507": {
             "proprietaire_principal": "Vasile Nicolai",
@@ -40,7 +41,8 @@
                 "nicolai",
                 "parnic"
             ],
-            "solde_courant": 644.0
+            "solde_courant": 644.0,
+            "exceptions_depots": []
         }
     }
 }
