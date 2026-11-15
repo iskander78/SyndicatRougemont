@@ -12,7 +12,7 @@
                 "ben amar",
                 "briceno"
             ],
-            "solde_courant": 0.0
+            "solde_courant": 288.0
         },
         "505": {
             "proprietaire_principal": "Imamkuli Tagiyev",
@@ -23,7 +23,7 @@
                 "tagiyev",
                 "ianisevscaia"
             ],
-            "solde_courant": -1049.0
+            "solde_courant": -809.0
         },
         "507": {
             "proprietaire_principal": "Vasile Nicolai",
@@ -34,7 +34,7 @@
                 "nicolai",
                 "parnic"
             ],
-            "solde_courant": 100.0
+            "solde_courant": 372.0
         }
     }
 }
