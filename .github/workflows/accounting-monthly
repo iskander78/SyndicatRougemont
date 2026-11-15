@@ -1,0 +1,28 @@
+name: Monthly Dues Runner
+
+on:
+  schedule:
+    - cron: '0 0 1 * *'  # Automatique le 1er de chaque mois à minuit UTC
+  workflow_dispatch:     # Permet aussi de le lancer manuellement en un clic
+
+jobs:
+  run-monthly:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v3
+
+      - name: Configurer Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Installer les dépendances
+        run: |
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Exécuter le calcul mensuel
+        env:
+          GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
+        run: |
+          python3 accounting.py --monthly
