@@ -1,0 +1,49 @@
+name: Accounting Runner
+
+on:
+  schedule:
+    - cron: '0 0 1 * *'  # Automatique le 1er de chaque mois à minuit UTC
+  workflow_dispatch:      # Permet le lancement manuel avec formulaire
+    inputs:
+      action_type:
+        description: 'Type d''action'
+        required: true
+        default: 'transaction'
+        type: choice
+        options:
+          - monthly
+          - transaction
+      description:
+        description: 'Description de la transaction (ex: Virement)'
+        required: false
+        type: string
+      amount:
+        description: 'Montant (ex: 500.00)'
+        required: false
+        type: string
+
+jobs:
+  run-python-script:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v3
+
+      - name: Configurer Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Installer les dépendances
+        run: |
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Exécuter le script
+        env:
+          GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
+        run: |
+          if [ "${{ github.event_inputs.action_type }}" == "monthly" ]; then
+            python3 accounting.py --monthly
+          else
+            python3 accounting.py --add-transaction --desc "${{ github.event_inputs.description }}" --amount "${{ github.event_inputs.amount }}"
+          fi
