@@ -25,20 +25,28 @@ DATE = re.compile(r'^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,
 def charger_config():
     config_path = Path(__file__).resolve().parent / 'config.json'
     if not config_path.is_file():
+        print(f"Attention : Fichier config.json introuvable à {config_path}", file=sys.stderr)
         return None
-    with open(config_path, 'r', encoding='utf-8') as f:
-        return json.load(f)
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except json.JSONDecodeError as e:
+        print(f"Erreur de syntaxe dans config.json : {e}", file=sys.stderr)
+        sys.exit(1)
 
 
 def trouver_unite_par_exception(date_str, montant, config):
-    if not config or 'unites' not in config:
+    if not config or 'unites' not in config or not date_str:
         return None, None
     
+    date_propre = re.sub(r'\s+', ' ', date_str.strip().lower())
     for numero_unite, info in config['unites'].items():
         exceptions = info.get('exceptions_depots', [])
         proprietaire = info.get('proprietaire_principal', f'Unité {numero_unite}')
         for exc in exceptions:
-            if exc.get('date', '').strip().lower() == date_str.strip().lower() and Decimal(str(exc.get('montant', '0'))) == abs(Decimal(str(montant))):
+            exc_date = re.sub(r'\s+', ' ', exc.get('date', '').strip().lower())
+            exc_montant = Decimal(str(exc.get('montant', '0')))
+            if exc_date == date_propre and exc_montant == abs(Decimal(str(montant))):
                 return numero_unite, proprietaire
     return None, None
 
@@ -122,7 +130,7 @@ def extraire_transactions(source, nom_fichier):
                 sommes = MONTANT.findall(suivante)
                 for s in sommes:
                     val = Decimal(s.replace(',', ''))
-                    if val > Decimal('10.00'):  # Ignore les frais de 4$ et garde le vrai montant du chèque
+                    if val > Decimal('10.00'):
                         montant = val
                         break
                 if montant is not None:
@@ -232,6 +240,6 @@ if __name__ == '__main__':
         _, anomalies = extraire_virements_cibc(dossier_cible, afficher_details=args.details)
         if anomalies:
             sys.exit(1)
-    except Exception as erreur:
-        print(f'Erreur : {erreur}', file=sys.stderr)
+    except Exception as er:
+        print(f'Erreur : {er}', file=sys.stderr)
         sys.exit(1)
