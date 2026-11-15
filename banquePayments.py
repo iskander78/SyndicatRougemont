@@ -134,7 +134,7 @@ def analyser(dossier):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Classe les transactions des relevés PDF CIBC.')
-    parser.add_argument('--folder-id', default=None,
+    parser.add_argument('--folder-id', default='1sMhJ0d8IRWCSrEIsqQZdphciwUXJaU2b',
                         help='ID du dossier Google Drive CIBC')
     parser.add_argument('--local-dir', default='CIBC',
                         help='Dossier local de destination')
@@ -143,12 +143,9 @@ if __name__ == '__main__':
     args = parser.parse_args()
     
     try:
-        # Si aucun dossier local n'est passé en argument, on télécharge depuis Google Drive
         if not args.dossier:
             print("Téléchargement des relevés depuis Google Drive...", file=sys.stderr)
-            # On récupère l'ID depuis l'argument ou directement de l'environnement GitHub
-            folder_id_to_use = args.folder_id or os.environ.get("GD_CIBC_FOLDERID")
-            dossier_cible = telecharger_dossier_drive(folder_id_to_use, args.local_dir)
+            dossier_cible = telecharger_dossier_drive(args.folder_id, args.local_dir)
         else:
             dossier_cible = args.dossier
 
