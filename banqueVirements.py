@@ -15,10 +15,11 @@ from gdrive_utils import telecharger_dossier_drive
 warnings.filterwarnings("ignore", message=".*FontBBox.*")
 
 VIREMENT = re.compile(r'Internet Banking E-', re.IGNORECASE)
+MOBILE_DEP = re.compile(r'MOBILE\s*DEPOSIT', re.IGNORECASE)
 REFERENCE = re.compile(r'TRANSFER\s*(\d+)', re.IGNORECASE)
 COMPTE = re.compile(r'\d[\d*]*\*+[\d*]*')
 MONTANT = re.compile(r'\$\s*([\d,]+\.\d{2})')
-DATE = re.compile(r'^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d', re.IGNORECASE)
+DATE = re.compile(r'^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},\s*\d{4}', re.IGNORECASE)
 
 
 def charger_config():
@@ -27,6 +28,19 @@ def charger_config():
         return None
     with open(config_path, 'r', encoding='utf-8') as f:
         return json.load(f)
+
+
+def trouver_unite_par_exception(date_str, montant, config):
+    if not config or 'unites' not in config:
+        return None, None
+    
+    for numero_unite, info in config['unites'].items():
+        exceptions = info.get('exceptions_depots', [])
+        proprietaire = info.get('proprietaire_principal', f'Unité {numero_unite}')
+        for exc in exceptions:
+            if exc.get('date', '').strip().lower() == date_str.strip().lower() and Decimal(str(exc.get('montant', '0'))) == abs(Decimal(str(montant))):
+                return numero_unite, proprietaire
+    return None, None
 
 
 def trouver_unite(personne, config):
@@ -57,41 +71,64 @@ def lignes_pdf(source):
             yield ligne
 
 
-def extraire_virements(source, nom_fichier):
+def extraire_transactions(source, nom_fichier):
     lignes = list(lignes_pdf(source))
     transactions, anomalies = [], []
+    date_courante = None
+
     for i, ligne in enumerate(lignes):
-        if not VIREMENT.search(ligne):
-            continue
-        reference = None
-        nom = []
-        montant = None
-        compte_trouve = False
-        for suivante in lignes[i + 1:]:
-            if VIREMENT.search(suivante) or DATE.match(suivante):
-                break
-            ref = REFERENCE.search(suivante)
-            if ref:
-                reference = ref.group(1)
-                suivante = suivante[ref.end():].strip()
-            sommes = MONTANT.findall(suivante)
-            if sommes:
-                if montant is None:
-                    montant = Decimal(sommes[0].replace(',', ''))
-                suivante = MONTANT.sub('', suivante).strip()
-            compte = COMPTE.search(suivante)
-            if compte:
-                suivante = suivante[:compte.start()].strip()
-                compte_trouve = True
-            if suivante and reference and not re.search(r'\d', suivante):
-                nom.append(suivante)
-            if compte_trouve and montant is not None:
-                break
-        personne = ' '.join(nom).upper()
-        if not reference or not personne or montant is None or not compte_trouve:
-            anomalies.append(f'{nom_fichier} : virement {reference or "sans référence"} incomplet')
-            continue
-        transactions.append((reference, personne, montant, nom_fichier))
+        match_date = DATE.search(ligne)
+        if match_date:
+            date_courante = match_date.group(0)
+
+        # 1. Extraction des virements Interac
+        if VIREMENT.search(ligne):
+            reference = None
+            nom = []
+            montant = None
+            compte_trouve = False
+            for suivante in lignes[i + 1:]:
+                if VIREMENT.search(suivante) or MOBILE_DEP.search(suivante) or DATE.search(suivante):
+                    break
+                ref = REFERENCE.search(suivante)
+                if ref:
+                    reference = ref.group(1)
+                    suivante = suivante[ref.end():].strip()
+                sommes = MONTANT.findall(suivante)
+                if sommes:
+                    if montant is None:
+                        montant = Decimal(sommes[0].replace(',', ''))
+                    suivante = MONTANT.sub('', suivante).strip()
+                compte = COMPTE.search(suivante)
+                if compte:
+                    suivante = suivante[:compte.start()].strip()
+                    compte_trouve = True
+                if suivante and reference and not re.search(r'\d', suivante):
+                    nom.append(suivante)
+                if compte_trouve and montant is not None:
+                    break
+            personne = ' '.join(nom).upper()
+            if not reference or not personne or montant is None or not compte_trouve:
+                anomalies.append(f'{nom_fichier} : virement {reference or "sans référence"} incomplet')
+                continue
+            transactions.append(('interac', reference, personne, montant, nom_fichier, date_courante))
+
+        # 2. Extraction des dépôts mobiles (chèques)
+        elif MOBILE_DEP.search(ligne):
+            montant = None
+            for suivante in lignes[i + 1:]:
+                if VIREMENT.search(suivante) or MOBILE_DEP.search(suivante) or DATE.search(suivante):
+                    break
+                sommes = MONTANT.findall(suivante)
+                if sommes:
+                    if montant is None:
+                        montant = Decimal(sommes[0].replace(',', ''))
+                    break
+            if montant is not None and date_courante:
+                transactions.append(('mobile', f"MOB-{date_courante}", "DÉPÔT MOBILE", montant, nom_fichier, date_courante))
+            else:
+                anomalies.append(f'{nom_fichier} : dépôt mobile incomplet ou date introuvable')
+
     return transactions, anomalies
 
 
@@ -100,39 +137,49 @@ def afficher_resultats(transactions, anomalies, afficher_details=False):
     resultats = defaultdict(list)
     references = {}
     
-    for reference, personne, montant, fichier in transactions:
-        if reference in references:
-            anomalies.append(f'{fichier} : référence {reference} déjà présente dans {references[reference]} ; doublon ignoré')
-            continue
-        references[reference] = fichier
-        
-        # Association intelligente via config.json et mots_cles_recherche
-        num_unite, proprio = trouver_unite(personne, config)
-        if num_unite:
-            cle_groupe = f"Unité {num_unite} ({proprio})"
-        else:
-            cle_groupe = f"Non rattaché ({personne})"
-            anomalies.append(f'{fichier} : virement Interac de {montant} $ ({personne}, réf. {reference}) ne correspond à aucun mot-clé dans config.json')
+    for t_type, reference, personne, montant, fichier, date_txn in transactions:
+        if t_type == 'interac':
+            if reference in references:
+                anomalies.append(f'{fichier} : référence {reference} déjà présente dans {references[reference]} ; doublon ignoré')
+                continue
+            references[reference] = fichier
             
-        resultats[cle_groupe].append((reference, personne, montant, fichier))
+            num_unite, proprio = trouver_unite(personne, config)
+            if num_unite:
+                cle_groupe = f"Unité {num_unite} ({proprio})"
+            else:
+                cle_groupe = f"Non rattaché ({personne})"
+                anomalies.append(f'{fichier} : virement Interac de {montant} $ ({personne}, réf. {reference}) ne correspond à aucun mot-clé dans config.json')
+            resultats[cle_groupe].append((reference, personne, montant, fichier, date_txn))
+            
+        elif t_type == 'mobile':
+            num_unite, proprio = trouver_unite_par_exception(date_txn, montant, config)
+            if num_unite:
+                cle_groupe = f"Unité {num_unite} ({proprio})"
+                libelle = f"DÉPÔT MOBILE (Chèque)"
+            else:
+                cle_groupe = f"Non rattaché (Dépôt Mobile du {date_txn})"
+                libelle = "DÉPÔT MOBILE"
+                anomalies.append(f'{fichier} : dépôt mobile de {montant} $ du {date_txn} ne correspond à aucune exception dans config.json')
+            resultats[cle_groupe].append((reference, libelle, montant, fichier, date_txn))
 
     if afficher_details:
         for groupe, items in sorted(resultats.items()):
             print(f'\n--- {groupe.upper()} ---')
-            for ref, pers, montant, fichier in items:
-                print(f"  Réf: {ref} | {montant:+,.2f} $ | {pers} | {fichier}")
+            for ref, pers, montant, fichier, dt in items:
+                print(f"  {dt} | {montant:+,.2f} $ | {pers} ({ref}) | {fichier}")
             total_groupe = sum(m[2] for m in items)
             print(f"  Nombre : {len(items)} ; Total : {total_groupe:,.2f} $")
 
-    print('\nRÉSULTAT DES VIREMENTS INTERAC PAR UNITÉ')
+    print('\nRÉSULTAT DES TRANSACTIONS PAR UNITÉ')
     total_general = Decimal(0)
     for groupe, items in sorted(resultats.items()):
         total_groupe = sum(m[2] for m in items)
         total_general += total_groupe
         montant_fmt = f'{total_groupe:,.2f}'.replace(',', ' ').replace('.', ',')
-        print(f'  {groupe} : {montant_fmt} $ ({len(items)} virement(s))')
+        print(f'  {groupe} : {montant_fmt} $ ({len(items)} transaction(s))')
         
-    print(f'\nNOMBRE TOTAL DE VIREMENTS : {len(references)}')
+    print(f'\nNOMBRE TOTAL DE TRANSACTIONS : {len(transactions)}')
     total_gen_fmt = f'{total_general:,.2f}'.replace(',', ' ').replace('.', ',')
     print(f'TOTAL GÉNÉRAL : {total_gen_fmt} $')
     
@@ -153,7 +200,7 @@ def extraire_virements_cibc(dossier_pdf, afficher_details=False):
     for fichier in fichiers:
         print(f'Analyse : {fichier.name}', file=sys.stderr)
         try:
-            trouves, erreurs = extraire_virements(fichier, fichier.name)
+            trouves, erreurs = extraire_transactions(fichier, fichier.name)
             transactions.extend(trouves)
             anomalies.extend(erreurs)
         except Exception as erreur:
@@ -163,11 +210,11 @@ def extraire_virements_cibc(dossier_pdf, afficher_details=False):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Analyse les virements Interac des PDF CIBC.')
+    parser = argparse.ArgumentParser(description='Analyse les virements et dépôts des PDF CIBC.')
     parser.add_argument('dossier', nargs='?', default="CIBC",
                         help='Nom du dossier Google Drive ou chemin local')
     parser.add_argument('--details', action='store_true',
-                        help='Afficher le détail de chaque virement')
+                        help='Afficher le détail de chaque transaction')
     args = parser.parse_args()
     
     try:
