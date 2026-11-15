@@ -35,9 +35,9 @@ def charger_config():
         sys.exit(1)
 
 
-def trouver_unite_par_exception(date_str, montant, config):
+def trouver_exception_par_date(date_str, config):
     if not config or 'unites' not in config or not date_str:
-        return None, None
+        return None, None, None
     
     date_propre = re.sub(r'\s+', ' ', date_str.strip().lower())
     for numero_unite, info in config['unites'].items():
@@ -45,10 +45,10 @@ def trouver_unite_par_exception(date_str, montant, config):
         proprietaire = info.get('proprietaire_principal', f'Unité {numero_unite}')
         for exc in exceptions:
             exc_date = re.sub(r'\s+', ' ', exc.get('date', '').strip().lower())
-            exc_montant = Decimal(str(exc.get('montant', '0')))
-            if exc_date == date_propre and exc_montant == abs(Decimal(str(montant))):
-                return numero_unite, proprietaire
-    return None, None
+            if exc_date == date_propre:
+                montant_config = Decimal(str(exc.get('montant', '0')))
+                return numero_unite, proprietaire, montant_config
+    return None, None, None
 
 
 def trouver_unite(personne, config):
@@ -79,7 +79,7 @@ def lignes_pdf(source):
             yield ligne
 
 
-def extraire_transactions(source, nom_fichier):
+def extraire_transactions(source, nom_fichier, config):
     lignes = list(lignes_pdf(source))
     transactions, anomalies = [], []
     date_courante = None
@@ -121,31 +121,18 @@ def extraire_transactions(source, nom_fichier):
                 continue
             transactions.append(('interac', reference, personne, montant, nom_fichier, date_courante))
 
-        # 2. Extraction stricte des dépôts mobiles (ignore les petits montants de frais <= 10$)
+        # 2. Extraction des dépôts mobiles (sécurisée par config.json via la date)
         elif MOBILE_DEP.search(ligne):
-            montant = None
-            for suivante in lignes[i + 1:]:
-                if VIREMENT.search(suivante) or MOBILE_DEP.search(suivante) or DATE.search(suivante):
-                    break
-                sommes = MONTANT.findall(suivante)
-                for s in sommes:
-                    val = Decimal(s.replace(',', ''))
-                    if val > Decimal('10.00'):
-                        montant = val
-                        break
-                if montant is not None:
-                    break
-            
-            if montant is not None and date_courante:
-                transactions.append(('mobile', f"MOB-{date_courante}", "DÉPÔT MOBILE", montant, nom_fichier, date_courante))
+            num_unite, proprio, montant_config = trouver_exception_par_date(date_courante, config)
+            if montant_config is not None:
+                transactions.append(('mobile', f"MOB-{date_courante}", "DÉPÔT MOBILE", montant_config, nom_fichier, date_courante))
             else:
-                anomalies.append(f'{nom_fichier} : dépôt mobile incomplet ou montant introuvable')
+                anomalies.append(f'{nom_fichier} : dépôt mobile du {date_courante} ne correspond à aucune exception dans config.json')
 
     return transactions, anomalies
 
 
-def afficher_resultats(transactions, anomalies, afficher_details=False):
-    config = charger_config()
+def afficher_resultats(transactions, anomalies, config, afficher_details=False):
     resultats = defaultdict(list)
     references = {}
     
@@ -165,14 +152,13 @@ def afficher_resultats(transactions, anomalies, afficher_details=False):
             resultats[cle_groupe].append((reference, personne, montant, fichier, date_txn))
             
         elif t_type == 'mobile':
-            num_unite, proprio = trouver_unite_par_exception(date_txn, montant, config)
+            num_unite, proprio, _ = trouver_exception_par_date(date_txn, config)
             if num_unite:
                 cle_groupe = f"Unité {num_unite} ({proprio})"
                 libelle = f"DÉPÔT MOBILE (Chèque)"
             else:
                 cle_groupe = f"Non rattaché (Dépôt Mobile du {date_txn})"
                 libelle = "DÉPÔT MOBILE"
-                anomalies.append(f'{fichier} : dépôt mobile de {montant} $ du {date_txn} ne correspond à aucune exception dans config.json')
             resultats[cle_groupe].append((reference, libelle, montant, fichier, date_txn))
 
     if afficher_details:
@@ -201,7 +187,7 @@ def afficher_resultats(transactions, anomalies, afficher_details=False):
             print(f'  - {anomalie}', file=sys.stderr)
 
 
-def extraire_virements_cibc(dossier_pdf, afficher_details=False):
+def extraire_virements_cibc(dossier_pdf, config, afficher_details=False):
     dossier = Path(dossier_pdf).expanduser()
     if not dossier.is_dir():
         raise ValueError(f'Dossier introuvable : {dossier}')
@@ -212,12 +198,12 @@ def extraire_virements_cibc(dossier_pdf, afficher_details=False):
     for fichier in fichiers:
         print(f'Analyse : {fichier.name}', file=sys.stderr)
         try:
-            trouves, erreurs = extraire_transactions(fichier, fichier.name)
+            trouves, erreurs = extraire_transactions(fichier, fichier.name, config)
             transactions.extend(trouves)
             anomalies.extend(erreurs)
         except Exception as erreur:
             anomalies.append(f'{fichier.name} : lecture impossible ({erreur})')
-    afficher_resultats(transactions, anomalies, afficher_details=afficher_details)
+    afficher_resultats(transactions, anomalies, config, afficher_details=afficher_details)
     return transactions, anomalies
 
 
@@ -230,6 +216,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     
     try:
+        config = charger_config()
         dossier_path = Path(args.dossier)
         if dossier_path.is_dir():
             dossier_cible = dossier_path
@@ -237,7 +224,7 @@ if __name__ == '__main__':
             print(f"Téléchargement du dossier '{args.dossier}' depuis Google Drive...", file=sys.stderr)
             dossier_cible = telecharger_dossier_drive(args.dossier)
 
-        _, anomalies = extraire_virements_cibc(dossier_cible, afficher_details=args.details)
+        _, anomalies = extraire_virements_cibc(dossier_cible, config, afficher_details=args.details)
         if anomalies:
             sys.exit(1)
     except Exception as er:
