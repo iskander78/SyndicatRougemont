@@ -3,7 +3,18 @@ name: CIBC Bank Payments Runner
 on:
   schedule:
     - cron: '0 8 1 * *' # S'exécute automatiquement le 1er de chaque mois à 8h00 UTC
-  workflow_dispatch:     # Permet aussi de le lancer manuellement en 1 clic depuis GitHub
+  workflow_dispatch:
+    inputs:
+      folder_name:
+        description: 'Nom du dossier Google Drive'
+        required: true
+        default: 'CIBC'
+        type: string
+      show_details:
+        description: 'Afficher les détails (sinon uniquement le résumé)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   run-parser:
@@ -26,4 +37,13 @@ jobs:
           GDRIVE_CREDENTIALS_JSON: ${{ secrets.GDRIVE_CREDENTIALS_READONLY }}
           GD_SYNDICAT_ROUGEMONT: ${{ vars.GD_SYNDICAT_ROUGEMONT }}
         run: |
-          python banquePayments.py
+          # Récupère l'input GitHub ou prend "CIBC" par défaut si lancé via cron
+          FOLDER="${{ github.event.inputs.folder_name || 'CIBC' }}"
+          
+          # Ajoute l'argument --details si le toggle est activé
+          DETAILS_FLAG=""
+          if [ "${{ github.event.inputs.show_details }}" = "true" ]; then
+            DETAILS_FLAG="--details"
+          fi
+
+          python banquePayments.py "$FOLDER" $DETAILS_FLAG
