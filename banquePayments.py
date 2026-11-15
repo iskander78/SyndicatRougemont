@@ -7,12 +7,14 @@ from decimal import Decimal
 from pathlib import Path
 
 import pdfplumber
+import warnings
 
 from banqueVirements import lignes_pdf
 from gdrive_utils import telecharger_dossier_drive
 
 DATE = re.compile(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2}),\s*(\d{4})\b', re.IGNORECASE)
 MONTANT = re.compile(r'\$\s*([\d,]+\.\d{2})')
+warnings.filterwarnings("ignore", message=".*FontBBox.*")
 
 
 def categorie(description):
@@ -107,7 +109,6 @@ def analyser(dossier, afficher_details=False):
     groupes = defaultdict(list)
     anomalies = []
     for fichier in fichiers:
-        print(f'Analyse : {fichier.name}', file=sys.stderr)
         try:
             transactions, erreurs = lire_transactions(fichier)
             anomalies.extend(erreurs)
@@ -154,8 +155,6 @@ if __name__ == '__main__':
         if dossier_path.is_dir():
             dossier_cible = dossier_path
         else:
-            # Sinon, c'est un dossier Google Drive, on le télécharge
-            print(f"Téléchargement du dossier '{args.dossier}' depuis Google Drive...", file=sys.stderr)
             dossier_cible = telecharger_dossier_drive(args.dossier)
 
         _, anomalies = analyser(dossier_cible, afficher_details=args.details)
