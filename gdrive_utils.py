@@ -55,6 +55,19 @@ def telecharger_dossier_drive(
     items = []
     page_token = None
 
+    try:
+        folder = service.files().get(
+            fileId=folder_id,
+            fields="id,name,mimeType,parents",
+            supportsAllDrives=True
+        ).execute()
+    
+        logging.info("DOSSIER ACCESSIBLE : %s", folder)
+    
+    except Exception:
+        logging.exception("ERREUR ACCÈS DOSSIER")
+        raise
+
     while True:
         results = service.files().list(
             q=query,
