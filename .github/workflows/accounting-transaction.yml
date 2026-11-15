@@ -42,8 +42,13 @@ jobs:
         env:
           GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
         run: |
-          DATE_VAL="${{ github.event_inputs.date }}"
+          DATE_VAL="${{ github.event.inputs.date }}"
           if [ -z "$DATE_VAL" ]; then
             DATE_VAL=$(date +%Y-%m-%d)
           fi
-          python3 accounting.py "$DATE_VAL" "${{ github.event_inputs.unit }}" "${{ github.event_inputs.amount }}" "${{ github.event_inputs.comment }}"
+      
+          UNIT="${{ github.event.inputs.unit }}"
+          AMOUNT="${{ github.event.inputs.amount }}"
+          COMMENT="${{ github.event.inputs.comment }}"
+      
+          python3 accounting.py "$DATE_VAL" "$UNIT" "$AMOUNT" "$COMMENT"
