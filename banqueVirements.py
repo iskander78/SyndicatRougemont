@@ -113,21 +113,23 @@ def extraire_transactions(source, nom_fichier):
                 continue
             transactions.append(('interac', reference, personne, montant, nom_fichier, date_courante))
 
-        # 2. Extraction des dépôts mobiles (chèques)
+        # 2. Extraction stricte du Dépôt Mobile (cherche le montant associé au dépôt)
         elif MOBILE_DEP.search(ligne):
             montant = None
             for suivante in lignes[i + 1:]:
+                # On s'arrête dès qu'on croise une autre transaction majeure ou une nouvelle date
                 if VIREMENT.search(suivante) or MOBILE_DEP.search(suivante) or DATE.search(suivante):
                     break
                 sommes = MONTANT.findall(suivante)
                 if sommes:
-                    if montant is None:
-                        montant = Decimal(sommes[0].replace(',', ''))
+                    # On prend le premier montant valide trouvé pour ce dépôt mobile (ex: 1556.00)
+                    montant = Decimal(sommes[0].replace(',', ''))
                     break
+            
             if montant is not None and date_courante:
                 transactions.append(('mobile', f"MOB-{date_courante}", "DÉPÔT MOBILE", montant, nom_fichier, date_courante))
             else:
-                anomalies.append(f'{nom_fichier} : dépôt mobile incomplet ou date introuvable')
+                anomalies.append(f'{nom_fichier} : dépôt mobile incomplet ou montant introuvable')
 
     return transactions, anomalies
 
