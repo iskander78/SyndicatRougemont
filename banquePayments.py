@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pdfplumber
 import warnings
+import logging
 
 from banqueVirements import lignes_pdf
 from gdrive_utils import telecharger_dossier_drive
@@ -15,6 +16,7 @@ from gdrive_utils import telecharger_dossier_drive
 DATE = re.compile(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2}),\s*(\d{4})\b', re.IGNORECASE)
 MONTANT = re.compile(r'\$\s*([\d,]+\.\d{2})')
 warnings.filterwarnings("ignore", message=".*FontBBox.*")
+logging.getLogger("pdfminer").setLevel(logging.ERROR)
 
 
 def categorie(description):
