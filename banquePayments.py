@@ -97,7 +97,7 @@ def lire_transactions(fichier):
     return transactions, anomalies
 
 
-def analyser(dossier):
+def analyser(dossier, afficher_details=False):
     dossier = Path(dossier).expanduser()
     if not dossier.is_dir():
         raise ValueError(f'Dossier introuvable : {dossier}')
@@ -115,41 +115,46 @@ def analyser(dossier):
                 groupes[transaction['categorie']].append(transaction)
         except Exception as erreur:
             anomalies.append(f'{fichier.name} : lecture impossible ({erreur})')
-    for nom, transactions in sorted(groupes.items()):
-        print(f'\n{nom.upper()}')
-        for t in transactions:
-            print(f"  {t['date']} | {t['montant']:+,.2f} $ | {t['description']} | {t['fichier']}")
-        print(f"  Nombre : {len(transactions)} ; total des montants affichés : {sum((t['montant'] for t in transactions), Decimal(0)):+,.2f} $")
+            
+    # Affichage détaillé uniquement si --details est activé
+    if afficher_details:
+        for nom, transactions in sorted(groupes.items()):
+            print(f'\n{nom.upper()}')
+            for t in transactions:
+                print(f"  {t['date']} | {t['montant']:+,.2f} $ | {t['description']} | {t['fichier']}")
+            print(f"  Nombre : {len(transactions)} ; total des montants affichés : {sum((t['montant'] for t in transactions), Decimal(0)):+,.2f} $")
+
+    # Affichage du récapitulatif (toujours affiché)
     print('\nRÉCAPITULATIF')
     for nom, transactions in sorted(groupes.items()):
         total = sum((t['montant'] for t in transactions), Decimal(0))
         montant = f'{total:+,.2f}'.replace(',', ' ').replace('.', ',')
         print(f'  {nom} : {montant} $')
+
     if anomalies:
         print('\nÀ VÉRIFIER :', file=sys.stderr)
         for anomalie in anomalies:
             print(f'  - {anomalie}', file=sys.stderr)
+            
     return groupes, anomalies
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Classe les transactions des relevés PDF CIBC.')
-    parser.add_argument('--folder-id', default=None,
-                        help='ID du dossier Google Drive CIBC')
-    parser.add_argument('--local-dir', default='CIBC',
-                        help='Dossier local de destination')
     parser.add_argument('dossier', nargs='?', default=None,
                         help='Dossier local optionnel (si spécifié, contourne Google Drive)')
+    parser.add_argument('--details', action='store_true',
+                        help='Afficher le détail de chaque transaction')
     args = parser.parse_args()
     
     try:
         if not args.dossier:
-            print("Téléchargement des relevés depuis Google Drive...", args, file=sys.stderr)
+            print("Téléchargement des relevés depuis Google Drive...", file=sys.stderr)
             dossier_cible = telecharger_dossier_drive("CIBC")
         else:
             dossier_cible = args.dossier
 
-        _, anomalies = analyser(dossier_cible)
+        _, anomalies = analyser(dossier_cible, afficher_details=args.details)
         if anomalies:
             sys.exit(1)
     except ValueError as erreur:
