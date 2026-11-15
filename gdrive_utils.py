@@ -15,8 +15,8 @@ logging.basicConfig(
 )
 
 def telecharger_dossier_drive(
-    folder_id: str = None,
-    local_output_dir: str = "CIBC"
+    folder_id: str,
+    local_output_dir: str
 ) -> Path:
     
     creds_json = os.environ.get("GDRIVE_CREDENTIALS_JSON")
@@ -28,12 +28,6 @@ def telecharger_dossier_drive(
     
     # 🔍 LIGNE DE VÉRIFICATION : Affiche l'e-mail du robot dans les logs GitHub
     logging.info("Utilisation du compte de service : %s", creds_dict.get("client_email"))
-
-    if not folder_id:
-        folder_id = os.environ.get("GD_CIBC_FOLDERID")
-
-    if not folder_id:
-        raise ValueError("Aucun identifiant de dossier Google Drive fourni.")
     
     folder_id = folder_id.strip()
 
