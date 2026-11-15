@@ -2,8 +2,8 @@ name: Accounting Runner
 
 on:
   schedule:
-    - cron: '0 0 1 * *'  # Automatique le 1er de chaque mois à minuit UTC
-  workflow_dispatch:      # Permet le lancement manuel avec formulaire
+    - cron: '0 0 1 * *'  # Le 1er de chaque mois
+  workflow_dispatch:
     inputs:
       action_type:
         description: 'Type d''action'
@@ -13,13 +13,23 @@ on:
         options:
           - monthly
           - transaction
-      description:
-        description: 'Description de la transaction (ex: Virement)'
+      date:
+        description: 'Date (laisser vide pour aujourd''hui)'
         required: false
         type: string
-      amount:
-        description: 'Montant (ex: 500.00)'
+      unit:
+        description: 'Unité (ex: 505)'
         required: false
+        default: '505'
+        type: string
+      amount:
+        description: 'Montant (ex: 100.00)'
+        required: false
+        type: string
+      comment:
+        description: 'Commentaire / Description'
+        required: false
+        default: 'Paiement test'
         type: string
 
 jobs:
@@ -45,5 +55,10 @@ jobs:
           if [ "${{ github.event_inputs.action_type }}" == "monthly" ]; then
             python3 accounting.py --monthly
           else
-            python3 accounting.py --add-transaction --desc "${{ github.event_inputs.description }}" --amount "${{ github.event_inputs.amount }}"
+            # Utilise la date du jour si le champ est vide
+            DATE_VAL="${{ github.event_inputs.date }}"
+            if [ -z "$DATE_VAL" ]; then
+              DATE_VAL=$(date +%Y-%m-%d)
+            fi
+            python3 accounting.py "$DATE_VAL" "${{ github.event_inputs.unit }}" "${{ github.event_inputs.amount }}" "${{ github.event_inputs.comment }}"
           fi
