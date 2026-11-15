@@ -24,5 +24,6 @@ jobs:
       - name: Lancer le script de paiement avec Google Drive
         env:
           GDRIVE_CREDENTIALS_JSON: ${{ secrets.GDRIVE_CREDENTIALS_READONLY }}
+          GD_CIBC_FOLDERID: ${{ vars.GD_CIBC_FOLDERID }}
         run: |
           python banquePayments.py
