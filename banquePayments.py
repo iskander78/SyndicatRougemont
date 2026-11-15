@@ -141,21 +141,27 @@ def analyser(dossier, afficher_details=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Classe les transactions des relevés PDF CIBC.')
-    parser.add_argument('dossier', nargs='?', default=None,
-                        help='Dossier local optionnel (si spécifié, contourne Google Drive)')
+    parser.add_argument('dossier', nargs='?', default="CIBC",
+                        help='Nom du dossier Google Drive ou chemin local')
     parser.add_argument('--details', action='store_true',
                         help='Afficher le détail de chaque transaction')
     args = parser.parse_args()
     
     try:
-        if not args.dossier:
-            print("Téléchargement des relevés depuis Google Drive...", file=sys.stderr)
-            dossier_cible = telecharger_dossier_drive("CIBC")
+        dossier_path = Path(args.dossier)
+        
+        # Si le dossier existe déjà localement, on l'utilise directement (contourne Google Drive)
+        if dossier_path.is_dir():
+            dossier_cible = dossier_path
         else:
-            dossier_cible = args.dossier
+            # Sinon, c'est un dossier Google Drive, on le télécharge
+            print(f"Téléchargement du dossier '{args.dossier}' depuis Google Drive...", file=sys.stderr)
+            dossier_cible = telecharger_dossier_drive(args.dossier)
 
         _, anomalies = analyser(dossier_cible, afficher_details=args.details)
         if anomalies:
             sys.exit(1)
-    except ValueError as erreur:
-        parser.exit(1, f'Erreur : {erreur}\n')
+            
+    except Exception as erreur:
+        print(f'Erreur : {erreur}', file=sys.stderr)
+        sys.exit(1)
