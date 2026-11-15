@@ -12,7 +12,13 @@
                 "ben amar",
                 "briceno"
             ],
-            "solde_courant": 820.0
+            "solde_courant": 820.0,
+            "exceptions_depots": [
+                {
+                  "date": "Jun 2, 2026",
+                  "montant": "1556.00"
+                }
+            ]
         },
         "505": {
             "proprietaire_principal": "Imamkuli Tagiyev",
