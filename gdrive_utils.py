@@ -1,143 +1,58 @@
 import os
 import json
-import logging
 from pathlib import Path
-
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseDownload
 
-SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s"
-)
-
-def telecharger_dossier_drive(
-    folder_id: str,
-    local_output_dir: str
-) -> Path:
-    
+def telecharger_dossier_drive(folder_name: str) -> Path:
     creds_json = os.environ.get("GDRIVE_CREDENTIALS_JSON")
-
-    if not creds_json:
-        raise ValueError("La variable GDRIVE_CREDENTIALS_JSON est introuvable.")
-
-    creds_dict = json.loads(creds_json)
+    parent_id = os.environ.get("GD_SYNDICAT_ROUGEMONT")
     
-    # 🔍 LIGNE DE VÉRIFICATION : Affiche l'e-mail du robot dans les logs GitHub
-    logging.info("Utilisation du compte de service : %s", creds_dict.get("client_email"))
+    creds = service_account.Credentials.from_service_account_info(
+        json.loads(creds_json),
+        scopes=["https://www.googleapis.com/auth/drive.readonly"]
+    )
+    service = build("drive", "v3", credentials=creds, cache_discovery=False)
+
+    # Recherche du sous-dossier
+    query = f"'{parent_id}' in parents and name = '{folder_name}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+    res = service.files().list(q=query, fields="files(id)", supportsAllDrives=True, includeItemsFromAllDrives=True).execute()
+    folders = res.get("files", [])
     
-    folder_id = folder_id.strip()
-
-    credentials = service_account.Credentials.from_service_account_info(
-        creds_dict,
-        scopes=SCOPES
-    )
-
-    service = build(
-        "drive",
-        "v3",
-        credentials=credentials,
-        cache_discovery=False
-    )
-
-    local_dir = Path(local_output_dir)
+    if not folders:
+        raise ValueError(f"Dossier {folder_name} introuvable")
+    
+    target_id = folders[0]["id"]
+    local_dir = Path(folder_name)
     local_dir.mkdir(parents=True, exist_ok=True)
 
-    query = (
-        f"'{folder_id}' in parents "
-        "and mimeType='application/pdf' "
-        "and trashed=false"
-    )
-
-    items = []
+    # Téléchargement de TOUS les fichiers (plus de filtre PDF)
+    query_files = f"'{target_id}' in parents and trashed=false"
     page_token = None
-
-    try:
-        results = service.files().list(
-            q="name = 'CIBC' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
-            pageSize=100,
-            fields="files(id, name, mimeType, parents, driveId)",
-            supportsAllDrives=True,
-            includeItemsFromAllDrives=True
-        ).execute()
     
-        logging.info("RÉSULTATS : %s", results.get("files", []))
-    
-    except Exception:
-        logging.exception("ERREUR RECHERCHE CIBC")
-        raise
-
     while True:
-        results = service.files().list(
-            q=query,
-            pageSize=1000,
-            pageToken=page_token,
-            fields="nextPageToken, files(id, name)",
-            supportsAllDrives=True,
-            includeItemsFromAllDrives=True
+        res_files = service.files().list(
+            q=query_files, pageToken=page_token,
+            fields="nextPageToken, files(id, name, mimeType)",
+            supportsAllDrives=True, includeItemsFromAllDrives=True
         ).execute()
-
-        items.extend(results.get("files", []))
-        page_token = results.get("nextPageToken")
-
-        if not page_token:
-            break
-
-    if not items:
-        logging.warning(
-            "Aucun PDF trouvé dans le dossier Drive : %s",
-            folder_id
-        )
-        return local_dir
-
-    logging.info("%d PDF trouvé(s) dans Google Drive.", len(items))
-
-    for item in items:
-        file_id = item["id"]
-        file_name = Path(item["name"]).name
-
-        if not file_name:
-            continue
-
-        file_path = local_dir / file_name
-
-        if file_path.exists():
-            file_path = local_dir / f"{file_path.stem}_{file_id[:8]}{file_path.suffix}"
-
-        temp_path = file_path.with_name(file_path.name + ".part")
-
-        logging.info("Téléchargement : %s", file_name)
-
-        try:
-            request = service.files().get_media(
-                fileId=file_id,
-                supportsAllDrives=True
-            )
-
-            with open(temp_path, "wb") as f:
-                downloader = MediaIoBaseDownload(
-                    f,
-                    request,
-                    chunksize=10 * 1024 * 1024
-                )
-
+        
+        for f in res_files.get("files", []):
+            # On ignore les sous-dossiers s'il y en a, on prend que les fichiers
+            if f.get("mimeType") == "application/vnd.google-apps.folder":
+                continue
+                
+            file_path = local_dir / f["name"]
+            request = service.files().get_media(fileId=f["id"], supportsAllDrives=True)
+            with open(file_path, "wb") as fh:
+                downloader = MediaIoBaseDownload(fh, request)
                 done = False
                 while not done:
                     _, done = downloader.next_chunk()
-
-            os.replace(temp_path, file_path)
-            logging.info("Téléchargé : %s", file_path.name)
-
-        except Exception:
-            temp_path.unlink(missing_ok=True)
-            logging.exception(
-                "Erreur pendant le téléchargement de %s",
-                file_name
-            )
-            raise
-
-    logging.info("Téléchargement terminé : %d fichier(s).", len(items))
+                    
+        page_token = res_files.get("nextPageToken")
+        if not page_token:
+            break
+            
     return local_dir
