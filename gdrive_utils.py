@@ -18,21 +18,24 @@ def telecharger_dossier_drive(
     folder_id: str = None,
     local_output_dir: str = "CIBC"
 ) -> Path:
-    # SÉCURITÉ BLINDÉE : Si l'ID est vide ou vaut '.', on force le bon ID en dur
-    if not folder_id or folder_id == ".":
-        folder_id = os.environ.get("GD_CIBC_FOLDERID")
     
-    if not folder_id or folder_id == ".":
-        folder_id = "1sMhJ0d8IRWCSrEIsqQZdphciwUXJaU2b"
-
     creds_json = os.environ.get("GDRIVE_CREDENTIALS_JSON")
 
     if not creds_json:
-        raise ValueError(
-            "La variable GDRIVE_CREDENTIALS_JSON est introuvable."
-        )
+        raise ValueError("La variable GDRIVE_CREDENTIALS_JSON est introuvable.")
 
     creds_dict = json.loads(creds_json)
+    
+    # 🔍 LIGNE DE VÉRIFICATION : Affiche l'e-mail du robot dans les logs GitHub
+    logging.info("Utilisation du compte de service : %s", creds_dict.get("client_email"))
+
+    if not folder_id:
+        folder_id = os.environ.get("GD_CIBC_FOLDERID")
+
+    if not folder_id:
+        raise ValueError("Aucun identifiant de dossier Google Drive fourni.")
+    
+    folder_id = folder_id.strip()
 
     credentials = service_account.Credentials.from_service_account_info(
         creds_dict,
