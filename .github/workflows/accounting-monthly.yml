@@ -2,7 +2,7 @@ name: Monthly Dues Runner
 
 on:
   schedule:
-    - cron: '0 0 15 * *'  # Le 1er de chaque mois à minuit UTC
+    - cron: '0 0 1 * *'  # Le 1er de chaque mois à minuit UTC
   workflow_dispatch:     # Permet aussi de le lancer en un clic manuellement
 
 permissions:
