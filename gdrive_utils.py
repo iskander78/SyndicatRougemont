@@ -1,4 +1,3 @@
-
 import os
 import json
 import logging
@@ -16,19 +15,27 @@ logging.basicConfig(
 )
 
 def telecharger_dossier_drive(
-    folder_id: str,
+    folder_id: str = None,
     local_output_dir: str = "CIBC"
 ) -> Path:
     """
     Télécharge tous les PDF directement contenus dans un dossier Google Drive.
 
     Args:
-        folder_id: Identifiant du dossier Google Drive.
+        folder_id: Identifiant du dossier Google Drive. (S'il est vide, récupère GD_CIBC_FOLDERID)
         local_output_dir: Répertoire local de destination.
 
     Returns:
         Path du répertoire contenant les PDF téléchargés.
     """
+    # Si aucun folder_id n'est spécifié, on va chercher la variable globale du projet GitHub
+    if not folder_id:
+        folder_id = os.environ.get("GD_CIBC_FOLDERID")
+
+    if not folder_id:
+        raise ValueError(
+            "Aucun identifiant de dossier Google Drive fourni et la variable d'environnement GD_CIBC_FOLDERID est introuvable."
+        )
 
     creds_json = os.environ.get("GDRIVE_CREDENTIALS_JSON")
 
