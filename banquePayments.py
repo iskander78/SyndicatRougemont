@@ -145,7 +145,7 @@ if __name__ == '__main__':
     try:
         if not args.dossier:
             print("Téléchargement des relevés depuis Google Drive...", args, file=sys.stderr)
-            dossier_cible = telecharger_dossier_drive(args.folder_id, args.local_dir)
+            dossier_cible = telecharger_dossier_drive("CIBC")
         else:
             dossier_cible = args.dossier
 
