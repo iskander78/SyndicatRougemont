@@ -1,0 +1,47 @@
+name: CIBC Bank Virements Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      folder_name:
+        description: 'Nom du dossier Google Drive'
+        required: true
+        default: 'CIBC'
+        type: string
+      show_details:
+        description: 'Afficher les détails (sinon uniquement le résumé)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  run-parser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Installer les dépendances
+        run: |
+          pip install pdfplumber pypdf google-api-python-client google-auth
+
+      - name: Lancer le script de paiement avec Google Drive
+        env:
+          GDRIVE_CREDENTIALS_JSON: ${{ secrets.GDRIVE_CREDENTIALS_READONLY }}
+          GD_SYNDICAT_ROUGEMONT: ${{ vars.GD_SYNDICAT_ROUGEMONT }}
+        run: |
+          # Récupère l'input GitHub ou prend "CIBC" par défaut si lancé via cron
+          FOLDER="${{ github.event.inputs.folder_name || 'CIBC' }}"
+          
+          # Ajoute l'argument --details si le toggle est activé
+          DETAILS_FLAG=""
+          if [ "${{ github.event.inputs.show_details }}" = "true" ]; then
+            DETAILS_FLAG="--details"
+          fi
+
+          python banqueVirements.py "$FOLDER" $DETAILS_FLAG
