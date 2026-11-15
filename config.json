@@ -15,8 +15,8 @@
             "solde_courant": 820.0,
             "exceptions_depots": [
                 {
-                  "date": "Jun 2, 2026",
-                  "montant": "1556.00"
+                    "date": "Jun 02, 2026",
+                    "montant": "1556.00"
                 }
             ]
         },
