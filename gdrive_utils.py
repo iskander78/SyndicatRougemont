@@ -18,24 +18,12 @@ def telecharger_dossier_drive(
     folder_id: str = None,
     local_output_dir: str = "CIBC"
 ) -> Path:
-    """
-    Télécharge tous les PDF directement contenus dans un dossier Google Drive.
-
-    Args:
-        folder_id: Identifiant du dossier Google Drive. (S'il est vide, récupère GD_CIBC_FOLDERID)
-        local_output_dir: Répertoire local de destination.
-
-    Returns:
-        Path du répertoire contenant les PDF téléchargés.
-    """
-    # Si aucun folder_id n'est spécifié, on va chercher la variable globale du projet GitHub
-    if not folder_id:
+    # SÉCURITÉ BLINDÉE : Si l'ID est vide ou vaut '.', on force le bon ID en dur
+    if not folder_id or folder_id == ".":
         folder_id = os.environ.get("GD_CIBC_FOLDERID")
-
-    if not folder_id:
-        raise ValueError(
-            "Aucun identifiant de dossier Google Drive fourni et la variable d'environnement GD_CIBC_FOLDERID est introuvable."
-        )
+    
+    if not folder_id or folder_id == ".":
+        folder_id = "1sMhJ0d8IRWCSrEIsqQZdphciwUXJaU2b"
 
     creds_json = os.environ.get("GDRIVE_CREDENTIALS_JSON")
 
@@ -67,7 +55,6 @@ def telecharger_dossier_drive(
         "and trashed=false"
     )
 
-    # Récupération de tous les fichiers, y compris les pages suivantes.
     items = []
     page_token = None
 
@@ -101,12 +88,10 @@ def telecharger_dossier_drive(
         file_name = Path(item["name"]).name
 
         if not file_name:
-            logging.warning("Nom de fichier invalide : %s", file_id)
             continue
 
         file_path = local_dir / file_name
 
-        # Évite d'écraser un autre fichier ayant le même nom.
         if file_path.exists():
             file_path = local_dir / f"{file_path.stem}_{file_id[:8]}{file_path.suffix}"
 
@@ -128,14 +113,10 @@ def telecharger_dossier_drive(
                 )
 
                 done = False
-
                 while not done:
-                    status, done = downloader.next_chunk()
+                    _, done = downloader.next_chunk()
 
-            # Le fichier devient visible sous son nom définitif
-            # uniquement lorsque le téléchargement est terminé.
             os.replace(temp_path, file_path)
-
             logging.info("Téléchargé : %s", file_path.name)
 
         except Exception:
@@ -147,5 +128,4 @@ def telecharger_dossier_drive(
             raise
 
     logging.info("Téléchargement terminé : %d fichier(s).", len(items))
-
     return local_dir
