@@ -55,14 +55,20 @@ def telecharger_dossier_drive(
     items = []
     page_token = None
 
-    results = service.files().list(
-        q="name = 'CIBC' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
-        fields="files(id, name, mimeType, parents, driveId)",
-        supportsAllDrives=True,
-        includeItemsFromAllDrives=True
-    ).execute()
+    try:
+        results = service.files().list(
+            q="name = 'CIBC' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+            pageSize=100,
+            fields="files(id, name, mimeType, parents, driveId)",
+            supportsAllDrives=True,
+            includeItemsFromAllDrives=True
+        ).execute()
     
-    logging.info("DOSSIERS CIBC TROUVÉS : %s", results.get("files"))
+        logging.info("RÉSULTATS : %s", results.get("files", []))
+    
+    except Exception:
+        logging.exception("ERREUR RECHERCHE CIBC")
+        raise
 
     while True:
         results = service.files().list(
