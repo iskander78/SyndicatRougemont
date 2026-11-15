@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+import json
+import csv
+import os
+import sys
+from datetime import datetime
+
+CONFIG_FILE = "config.json"
+JOURNAL_FILE = "journal_comptable.csv"
+
+def load_config():
+    if not os.path.exists(CONFIG_FILE):
+        print(f"Error: {CONFIG_FILE} not found.")
+        sys.exit(1)
+    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+def save_config(config):
+    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=4, ensure_ascii=False)
+
+def record_transaction(date_str, unit, amount, comment):
+    config = load_config()
+    
+    if unit not in config["unites"]:
+        print(f"Error: Unit {unit} does not exist in configuration.")
+        sys.exit(1)
+
+    # Append to CSV journal (Immutable ledger)
+    file_exists = os.path.exists(JOURNAL_FILE)
+    with open(JOURNAL_FILE, mode="a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if not file_exists:
+            writer.writerow(["Date", "Unit", "Amount", "Comment"])
+        writer.writerow([date_str, unit, f"{amount:.2f}", comment])
+
+    # Update running balance in config.json
+    config["unites"][unit]["solde_courant"] += amount
+    save_config(config)
+
+    print(f"Success: Transaction recorded for unit {unit}.")
+    print(f"Amount: {amount:+.2f} $ | Comment: {comment}")
+    print(f"New current balance for unit {unit}: {config['unites'][unit]['solde_courant']:.2f} $")
+
+def generate_monthly_dues():
+    # Génère automatiquement les cotisations du mois pour toutes les unités basées sur le config.json
+    config = load_config()
+    date_str = datetime.now().strftime("%Y-%m-%d")
+    month_name = datetime.now().strftime("%B %Y")
+    
+    print(f"--- GENERATING MONTHLY DUES FOR {month_name} ---")
+    
+    for unit, details in config["unites"].items():
+        monthly_amount = details["montant_mensuel_du"]
+        comment = f"Cotisation mensuelle {month_name}"
+        record_transaction(date_str, unit, monthly_amount, comment)
+
+if __name__ == "__main__":
+    # Cas 1 : Lancement automatique mensuel -> python3 accounting.py --monthly
+    if len(sys.argv) == 2 and sys.argv[1] == "--monthly":
+        generate_monthly_dues()
+
+    # Cas 2 : Lancement avec arguments précis -> python3 accounting.py YYYY-MM-DD UNIT AMOUNT "COMMENT"
+    elif len(sys.argv) == 5:
+        date_arg = sys.argv[1]
+        unit_arg = sys.argv[2]
+        try:
+            # Gère automatiquement si vous mettez un point ou une virgule
+            amount_arg = float(sys.argv[3].replace(',', '.'))
+        except ValueError:
+            print("Error: Amount must be a valid number.")
+            sys.exit(1)
+        comment_arg = sys.argv[4]
+        
+        record_transaction(date_arg, unit_arg, amount_arg, comment_arg)
+        
+    # Cas 3 : Mode interactif (si vous lancez le script sans arguments)
+    else:
+        print("--- SYNDICAT ROUGEMONT : ACCOUNTING ENTRY ---")
+        default_date = datetime.now().strftime("%Y-%m-%d")
+        date_input = input(f"Date [YYYY-MM-DD] (default {default_date}) : ").strip() or default_date
+        
+        unit_input = input("Unit (503, 505, 507) : ").strip()
+        
+        try:
+            amount_input = input("Amount in $ (e.g., 288.00 or -240.00) : ").strip()
+            amount = float(amount_input.replace(',', '.'))
+        except ValueError:
+            print("Error: Invalid amount.")
+            sys.exit(1)
+            
+        comment_input = input("Comment / Description : ").strip()
+        
+        record_transaction(date_input, unit_input, amount, comment_input)
