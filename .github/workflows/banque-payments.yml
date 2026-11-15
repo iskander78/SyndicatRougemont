@@ -1,0 +1,28 @@
+name: CIBC Bank Payments Runner
+
+on:
+  schedule:
+    - cron: '0 8 1 * *' # S'exécute automatiquement le 1er de chaque mois à 8h00 UTC
+  workflow_dispatch:     # Permet aussi de le lancer manuellement en 1 clic depuis GitHub
+
+jobs:
+  run-parser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Installer les dépendances
+        run: |
+          pip install pdfplumber google-api-python-client google-auth
+
+      - name: Lancer le script de paiement avec Google Drive
+        env:
+          GDRIVE_CREDENTIALS_JSON: ${{ secrets.GDRIVE_CREDENTIALS_READONLY }}
+        run: |
+          python banquePayments.py
