@@ -6,7 +6,7 @@ import sys
 from datetime import datetime
 
 CONFIG_FILE = "config.json"
-JOURNAL_FILE = "journal_comptable.csv"
+JOURNAL_FILE = "accounting.csv"
 
 def load_config():
     if not os.path.exists(CONFIG_FILE):
