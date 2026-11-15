@@ -2,8 +2,11 @@ name: Monthly Dues Runner
 
 on:
   schedule:
-    - cron: '0 0 1 * *'  # Automatique le 1er de chaque mois à minuit UTC
-  workflow_dispatch:     # Permet aussi de le lancer manuellement en un clic
+    - cron: '0 0 15 * *'  # Le 1er de chaque mois à minuit UTC
+  workflow_dispatch:     # Permet aussi de le lancer en un clic manuellement
+
+permissions:
+  contents: write
 
 jobs:
   run-monthly:
@@ -26,3 +29,14 @@ jobs:
           GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
         run: |
           python3 accounting.py --monthly
+
+      - name: Pousser les modifications sur le dépôt GitHub
+        run: |
+          git config --global user.name "GitHub Actions Bot"
+          git config --global user.email "actions@github.com"
+          git add accounting.csv config.json
+          
+          COMMIT_MSG="Génération automatique des cotisations mensuelles"
+          
+          git diff --staged --quiet || git commit -m "$COMMIT_MSG"
+          git push
