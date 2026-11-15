@@ -8,6 +8,7 @@ from pathlib import Path
 import pdfplumber
 
 from banqueVirements import lignes_pdf
+from gdrive_utils import telecharger_dossier_drive
 
 DATE = re.compile(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2}),\s*(\d{4})\b', re.IGNORECASE)
 MONTANT = re.compile(r'\$\s*([\d,]+\.\d{2})')
@@ -132,11 +133,23 @@ def analyser(dossier):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Classe les transactions des relevés PDF CIBC.')
-    parser.add_argument('dossier', nargs='?', default=Path(__file__).resolve().parent.parent / 'CIBC',
-                        help='Dossier contenant les PDF CIBC (par défaut : dossier CIBC voisin de ce script)')
+    parser.add_argument('--folder-id', default='1sMhJ0d8IRWCSrEIsqQZdphciwUXJaU2b',
+                        help='ID du dossier Google Drive CIBC')
+    parser.add_argument('--local-dir', default='CIBC',
+                        help='Dossier local de destination')
+    parser.add_argument('dossier', nargs='?', default=None,
+                        help='Dossier local optionnel (si spécifié, contourne Google Drive)')
     args = parser.parse_args()
+    
     try:
-        _, anomalies = analyser(args.dossier)
+        # Si aucun dossier local n'est passé en argument, on télécharge depuis Google Drive via l'utilitaire
+        if not args.dossier:
+            print("Téléchargement des relevés depuis Google Drive...", file=sys.stderr)
+            dossier_cible = telecharger_dossier_drive(args.folder_id, args.local_dir)
+        else:
+            dossier_cible = args.dossier
+
+        _, anomalies = analyser(dossier_cible)
         if anomalies:
             sys.exit(1)
     except ValueError as erreur:
