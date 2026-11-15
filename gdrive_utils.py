@@ -55,11 +55,14 @@ def telecharger_dossier_drive(
     items = []
     page_token = None
 
-    about = service.about().get(
-        fields="user"
+    results = service.files().list(
+        q="name = 'CIBC' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+        fields="files(id, name, mimeType, parents, driveId)",
+        supportsAllDrives=True,
+        includeItemsFromAllDrives=True
     ).execute()
-
-    logging.info("Compte Google API : %s", about)
+    
+    logging.info("DOSSIERS CIBC TROUVÉS : %s", results.get("files"))
 
     while True:
         results = service.files().list(
