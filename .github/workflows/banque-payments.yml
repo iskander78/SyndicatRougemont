@@ -1,8 +1,6 @@
 name: CIBC Bank Payments Runner
 
 on:
-  schedule:
-    - cron: '0 8 1 * *' # S'exécute automatiquement le 1er de chaque mois à 8h00 UTC
   workflow_dispatch:
     inputs:
       folder_name:
