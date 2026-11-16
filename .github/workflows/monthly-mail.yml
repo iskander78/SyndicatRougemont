@@ -1,0 +1,36 @@
+name: Email Monthly
+
+on:
+  workflow_dispatch:
+    inputs:
+      mois:
+        description: "Mois à traiter (AAAA-MM). Laisser vide pour le mois courant."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  preparer-courriels:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer les fichiers du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Afficher les courriels préparés
+        env:
+          MOIS: ${{ inputs.mois }}
+          TZ: America/Toronto
+        run: |
+          if [ -n "$MOIS" ]; then
+            python monthly-mail.py --mois "$MOIS"
+          else
+            python monthly-mail.py
+          fi
