@@ -1,8 +1,15 @@
-name: Accounting Transaction
+name: Accounting Manager
 
 on:
   workflow_dispatch:
     inputs:
+      action_type:
+        description: 'Type d''opération'
+        required: true
+        type: choice
+        options:
+          - Payment (Virement - Forcé en négatif)
+          - Transaction (Cotisation / Charge - Forcé en positif)
       date:
         description: 'Date (laisser vide pour aujourd''hui)'
         required: false
@@ -16,28 +23,26 @@ on:
           - 505
           - 507
       amount:
-        description: 'Montant en $ (ex: 100.00 ou -50.00)'
+        description: 'Montant en $ (ex: 160.00)'
         required: true
         type: string
       comment:
-        description: 'Commentaire / Description'
-        required: true
-        default: 'Paiement / Virement'
+        description: 'Commentaire / Description (laisser vide pour le défaut)'
+        required: false
         type: string
 
-# 1. Autoriser l'écriture sur le dépôt
 permissions:
   contents: write
 
 jobs:
-  run-transaction:
+  run-accounting:
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Configurer Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
@@ -45,23 +50,36 @@ jobs:
         run: |
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
-      - name: Exécuter la transaction
+      - name: Exécuter l'opération
         run: |
           DATE_VAL="${{ github.event.inputs.date }}"
           if [ -z "$DATE_VAL" ]; then
             DATE_VAL=$(date +%Y-%m-%d)
           fi
           
+          ACTION_TYPE="${{ github.event.inputs.action_type }}"
           UNIT="${{ github.event.inputs.unit }}"
-          AMOUNT="${{ github.event.inputs.amount }}"
+          RAW_AMOUNT="${{ github.event.inputs.amount }}"
           COMMENT="${{ github.event.inputs.comment }}"
           
-          # Sauvegarde des variables pour les étapes suivantes
-          echo "UNIT=$UNIT" >> $GITHUB_ENV
-          echo "AMOUNT=$AMOUNT" >> $GITHUB_ENV
-          echo "COMMENT=$COMMENT" >> $GITHUB_ENV
+          # Logique selon le choix radio :
+          if [[ "$ACTION_TYPE" == *"Payment"* ]]; then
+            # Force le montant en négatif pour les virements
+            CLEAN_AMOUNT=$(echo "$RAW_AMOUNT" | tr -d '-')
+            FINAL_AMOUNT="-$CLEAN_AMOUNT"
+            if [ -z "$COMMENT" ]; then
+              COMMENT="Paiement / Virement"
+            fi
+          else
+            # Force le montant en positif pour les cotisations/charges
+            CLEAN_AMOUNT=$(echo "$RAW_AMOUNT" | tr -d '-+ ')
+            FINAL_AMOUNT="+$CLEAN_AMOUNT"
+            if [ -z "$COMMENT" ]; then
+              COMMENT="Cotisation / Charge"
+            fi
+          fi
           
-          python3 accounting.py "$DATE_VAL" "$UNIT" "$AMOUNT" "$COMMENT"
+          python3 accounting.py "$DATE_VAL" "$UNIT" "$FINAL_AMOUNT" "$COMMENT"
 
       - name: Pousser les modifications sur le dépôt GitHub
         run: |
@@ -69,8 +87,10 @@ jobs:
           git config --global user.email "actions@github.com"
           git add accounting.csv config.json
           
-          # Les variables $UNIT, $AMOUNT et $COMMENT sont maintenant bien récupérées
-          COMMIT_MSG="Transaction unitaire - Unité $UNIT : $AMOUNT \$ ($COMMENT)"
+          UNIT="${{ github.event.inputs.unit }}"
+          COMMENT="${{ github.event.inputs.comment }}"
+          
+          COMMIT_MSG="Comptabilité - Unité $UNIT ($COMMENT)"
           
           git diff --staged --quiet || git commit -m "$COMMIT_MSG"
           git push
