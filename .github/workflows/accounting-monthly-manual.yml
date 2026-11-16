@@ -1,9 +1,12 @@
-name: Monthly Dues Runner
+name: Monthly Dues Manual Runner
 
 on:
-  schedule:
-    - cron: '0 0 1 * *'  # Le 1er de chaque mois à minuit UTC
-  workflow_dispatch:     # Permet aussi de le lancer en un clic manuellement
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Date (laisser vide pour aujourd''hui)'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -24,9 +27,14 @@ jobs:
         run: |
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
-      - name: Exécuter le calcul mensuel
+      - name: Exécuter la transaction
         run: |
-          python3 accounting.py --monthly
+          DATE_VAL="${{ github.event.inputs.date }}"
+          if [ -z "$DATE_VAL" ]; then
+            DATE_VAL=$(date +%Y-%m-%d)
+          fi
+          
+          python3 accounting.py --monthly "$DATE_VAL"
 
       - name: Pousser les modifications sur le dépôt GitHub
         run: |
