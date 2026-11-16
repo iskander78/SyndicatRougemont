@@ -35,17 +35,7 @@
                 "ianisevscaia"
             ],
             "solde_courant": -670.66,
-            "exceptions_depots": [],
-            "purchases": [
-                {
-                    "amount": 284.5,
-                    "description": "Paiement REQ 2019-2026"
-                },
-                {
-                    "amount": 191.14,
-                    "description": "Amazon: Tree Root Barrier (August 28, 2026  Order number 702-2215917-0635463)"
-                }
-            ]
+            "exceptions_depots": []
         },
         "507": {
             "proprietaire_principal": "Vasile Nicolai",
