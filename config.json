@@ -4,15 +4,17 @@
     "unites": {
         "503": {
             "proprietaire_principal": "Rachid Chaouche",
-            "email": "chaoucherachid46@gmail.com",
+            "email": [
+                "chaoucherachid46@gmail.com"
+            ],
             "quote_part_pourcent": 36.0,
-            "montant_mensuel_du": 288.0,
+            "montant_mensuel_du": 144.0,
             "mots_cles_recherche": [
                 "chaouche",
                 "ben amar",
                 "briceno"
             ],
-            "solde_courant": 1219.0,
+            "solde_courant": 0,
             "exceptions_depots": [
                 {
                     "date": "Jun 2, 2026",
@@ -22,26 +24,31 @@
         },
         "505": {
             "proprietaire_principal": "Imamkuli Tagiyev",
-            "email": "tagiyevi@gmail.com",
+            "email": [
+                "tagiyevi@gmail.com"
+            ],
             "quote_part_pourcent": 30.0,
-            "montant_mensuel_du": 240.0,
+            "montant_mensuel_du": 120.0,
             "mots_cles_recherche": [
                 "tagiyev",
                 "ianisevscaia"
             ],
-            "solde_courant": -329.0,
+            "solde_courant": 0,
             "exceptions_depots": []
         },
         "507": {
             "proprietaire_principal": "Vasile Nicolai",
-            "email": "parnic263@yahoo.com",
+            "email": [
+                "nicolaivasile@mail.ru",
+                "parnic263@yahoo.com"
+            ],
             "quote_part_pourcent": 34.0,
-            "montant_mensuel_du": 272.0,
+            "montant_mensuel_du": 136.0,
             "mots_cles_recherche": [
                 "nicolai",
                 "parnic"
             ],
-            "solde_courant": 916.0,
+            "solde_courant": 0,
             "exceptions_depots": []
         }
     }
