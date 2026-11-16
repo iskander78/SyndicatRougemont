@@ -66,7 +66,7 @@ def generate_monthly_dues(date_str=None):
 
 if __name__ == "__main__":
     # Cas 1 : Lancement automatique mensuel -> python3 accounting.py --monthly
-    if len(sys.argv) == 2 and sys.argv[1] == "--monthly":
+    if sys.argv[1] == "--monthly":
         date_arg = sys.argv[2] if len(sys.argv) >= 3 else None
         generate_monthly_dues(date_arg)
 
