@@ -1,4 +1,4 @@
-name: Monthly Dues Manual Runner
+name: Accounting Monthly
 
 on:
   workflow_dispatch:
