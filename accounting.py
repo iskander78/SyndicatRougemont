@@ -42,13 +42,22 @@ def record_transaction(date_str, unit, amount, comment):
     print(f"Amount: {amount:+.2f} $ | Comment: {comment}")
     print(f"New current balance for unit {unit}: {config['unites'][unit]['solde_courant']:.2f} $")
 
-def generate_monthly_dues():
+def generate_monthly_dues(date_str=None):
     # Génère automatiquement les cotisations du mois pour toutes les unités basées sur le config.json
     config = load_config()
-    date_str = datetime.now().strftime("%Y-%m-%d")
-    month_name = datetime.now().strftime("%B %Y")
     
-    print(f"--- GENERATING MONTHLY DUES FOR {month_name} ---")
+    if not date_str:
+        date_str = datetime.now().strftime("%Y-%m-%d")
+    
+    try:
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+    except ValueError:
+        print(f"Error: Invalid date format '{date_str}'. Use YYYY-MM-DD.")
+        sys.exit(1)
+        
+    month_name = dt.strftime("%B %Y")
+    
+    print(f"--- GENERATING MONTHLY DUES FOR {month_name} (Date: {date_str}) ---")
     
     for unit, details in config["unites"].items():
         monthly_amount = details["montant_mensuel_du"]
@@ -58,7 +67,8 @@ def generate_monthly_dues():
 if __name__ == "__main__":
     # Cas 1 : Lancement automatique mensuel -> python3 accounting.py --monthly
     if len(sys.argv) == 2 and sys.argv[1] == "--monthly":
-        generate_monthly_dues()
+        date_arg = sys.argv[2] if len(sys.argv) >= 3 else None
+        generate_monthly_dues(date_arg)
 
     # Cas 2 : Lancement avec arguments précis -> python3 accounting.py YYYY-MM-DD UNIT AMOUNT "COMMENT"
     elif len(sys.argv) == 5:
