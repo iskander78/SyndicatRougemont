@@ -12,7 +12,6 @@ from pathlib import Path
 
 CONFIG_PATH = Path("config.json")
 CSV_PATH = Path("accounting.csv")
-OUTPUT_DIR = Path("courriels")
 
 MONTH_NAMES = [
     "janvier", "février", "mars", "avril", "mai", "juin",
@@ -336,12 +335,11 @@ def main():
             unit, info, unit_transactions, month, syndicat
         )
 
-    OUTPUT_DIR.mkdir(exist_ok=True)
-
     for unit, email in emails.items():
-        output_path = OUTPUT_DIR / f"{month:%Y-%m}-unite-{unit}.txt"
-        output_path.write_text(email, encoding="utf-8")
-        print(f"Courriel préparé : {output_path}")
+        print("=" * 60)
+        print(f"COURRIEL PRÉPARÉ — UNITÉ {unit}")
+        print("=" * 60)
+        print(email)
 
 
 if __name__ == "__main__":
