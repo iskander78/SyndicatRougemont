@@ -8,7 +8,7 @@
                 "chaoucherachid46@gmail.com"
             ],
             "quote_part_pourcent": 36.0,
-            "montant_mensuel_du": 144.0,
+            "montant_mensuel_du": -144.0,
             "mots_cles_recherche": [
                 "chaouche",
                 "ben amar",
@@ -33,7 +33,7 @@
                 "tagiyev",
                 "ianisevscaia"
             ],
-            "solde_courant": 232.14,
+            "solde_courant": 7.86,
             "exceptions_depots": []
         },
         "507": {
@@ -48,7 +48,7 @@
                 "nicolai",
                 "parnic"
             ],
-            "solde_courant": 136.0,
+            "solde_courant": -136.0,
             "exceptions_depots": []
         }
     }
