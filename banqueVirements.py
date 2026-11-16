@@ -1,4 +1,5 @@
 import argparse
+import csv
 import io
 import json
 import re
@@ -33,6 +34,36 @@ def charger_config():
     except json.JSONDecodeError as e:
         print(f"Erreur de syntaxe dans config.json : {e}", file=sys.stderr)
         sys.exit(1)
+
+
+def charger_payments_csv(config):
+    """Charge le fichier payments.csv et retourne une liste de transactions d'achats/dépenses."""
+    csv_path = Path(__file__).resolve().parent / 'payments.csv'
+    achats = []
+    if not csv_path.is_file():
+        return achats
+    
+    try:
+        with open(csv_path, mode='r', encoding='utf-8') as f:
+            lecteur = csv.reader(f)
+            for ligne in lecteur:
+                if not ligne or len(ligne) < 4:
+                    continue
+                date_str, num_unite_str, montant_str, description = ligne[0].strip(), ligne[1].strip(), ligne[2].strip(), ligne[3].strip()
+                montant = Decimal(montant_str.replace(',', ''))
+                
+                # Associer au propriétaire via le config
+                num_unite = str(num_unite_str)
+                proprio = f"Unité {num_unite}"
+                if config and 'unites' in config and num_unite in config['unites']:
+                    proprio = config['unites'][num_unite].get('proprietaire_principal', proprio)
+                
+                cle_groupe = f"Unité {num_unite} ({proprio})"
+                achats.append((cle_groupe, date_str, montant, description))
+    except Exception as e:
+        print(f"Erreur lors de la lecture de payments.csv : {e}", file=sys.stderr)
+    
+    return achats
 
 
 def trouver_exception_par_date(date_str, config):
@@ -136,6 +167,7 @@ def afficher_resultats(transactions, anomalies, config, afficher_details=False):
     resultats = defaultdict(list)
     references = {}
     
+    # 1. Traiter les virements bancaires et dépôts
     for t_type, reference, personne, montant, fichier, date_txn in transactions:
         if t_type == 'interac':
             if reference in references:
@@ -161,25 +193,41 @@ def afficher_resultats(transactions, anomalies, config, afficher_details=False):
                 libelle = "DÉPÔT MOBILE"
             resultats[cle_groupe].append((reference, libelle, montant, fichier, date_txn))
 
-    if afficher_details:
-        for groupe, items in sorted(resultats.items()):
-            print(f'\n--- {groupe.upper()} ---')
-            for ref, pers, montant, fichier, dt in items:
-                print(f"  {dt} | {montant:+,.2f} $ | {pers} ({ref}) | {fichier}")
-            total_groupe = sum(m[2] for m in items)
-            print(f"  Nombre : {len(items)} ; Total : {total_groupe:,.2f} $")
+    # 2. Intégrer les dépenses/achats depuis payments.csv
+    achats_csv = charger_payments_csv(config)
+    
+    if afficher_details and achats_csv:
+        print('\n--- ACHATS / DÉPENSES (PAYMENTS.CSV) ---')
+        for groupe, dt, montant, desc in achats_csv:
+            print(f"  {dt} | {montant:+,.2f} $ | [{groupe}] {desc}")
 
-    print('\nRÉSULTAT DES TRANSACTIONS PAR UNITÉ')
+    print('\nRÉSULTAT DES TRANSACTIONS ET PAIEMENTS PAR UNITÉ')
     total_general = Decimal(0)
-    for groupe, items in sorted(resultats.items()):
-        total_groupe = sum(m[2] for m in items)
-        total_general += total_groupe
-        montant_fmt = f'{total_groupe:,.2f}'.replace(',', ' ').replace('.', ',')
-        print(f'  {groupe} : {montant_fmt} $ ({len(items)} transaction(s))')
+    
+    # Fusionner les clés pour l'affichage global
+    toutes_unites = set(resultats.keys()).union(set(a[0] for a in achats_csv))
+    
+    for groupe in sorted(toutes_unites):
+        items_bancaires = resultats.get(groupe, [])
+        items_achats = [a for a in achats_csv if a[0] == groupe]
         
-    print(f'\nNOMBRE TOTAL DE TRANSACTIONS : {len(transactions)}')
+        total_bancaire = sum(m[2] for m in items_bancaires)
+        total_achats = sum(a[2] for a in items_achats)
+        total_groupe = total_bancaire + total_achats
+        total_general += total_groupe
+        
+        montant_fmt = f'{total_groupe:,.2f}'.replace(',', ' ').replace('.', ',')
+        print(f'  {groupe} : {montant_fmt} $ ({len(items_bancaires)} virement(s), {len(items_achats)} achat(s))')
+        
+        if afficher_details:
+            for ref, pers, montant, fichier, dt in items_bancaires:
+                print(f"    [Virement] {dt} | {montant:+,.2f} $ | {pers} ({ref})")
+            for _, dt, montant, desc in items_achats:
+                print(f"    [Achat]    {dt} | {montant:+,.2f} $ | {desc}")
+        
+    print(f'\nNOMBRE TOTAL DE TRANSACTIONS BANCAIRES : {len(transactions)}')
     total_gen_fmt = f'{total_general:,.2f}'.replace(',', ' ').replace('.', ',')
-    print(f'TOTAL GÉNÉRAL : {total_gen_fmt} $')
+    print(f'TOTAL GÉNÉRAL (Bancaire + Achats) : {total_gen_fmt} $')
     
     if anomalies:
         print('\nÀ VÉRIFIER :', file=sys.stderr)
@@ -208,11 +256,11 @@ def extraire_virements_cibc(dossier_pdf, config, afficher_details=False):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Analyse les virements et dépôts des PDF CIBC.')
+    parser = argparse.ArgumentParser(description='Analyse les virements et dépôts des PDF CIBC ainsi que payments.csv.')
     parser.add_argument('dossier', nargs='?', default="CIBC",
                         help='Nom du dossier Google Drive ou chemin local')
     parser.add_argument('--details', action='store_true',
-                        help='Afficher le détail de chaque transaction')
+                        help='Afficher le détail de chaque transaction et achat')
     args = parser.parse_args()
     
     try:
