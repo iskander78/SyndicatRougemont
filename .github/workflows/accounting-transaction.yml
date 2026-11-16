@@ -46,8 +46,6 @@ jobs:
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
       - name: Exécuter la transaction
-        env:
-          GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
         run: |
           DATE_VAL="${{ github.event.inputs.date }}"
           if [ -z "$DATE_VAL" ]; then
