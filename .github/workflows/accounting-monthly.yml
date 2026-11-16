@@ -1,4 +1,4 @@
-name: Monthly Dues Runner
+name: Accounting Monthly Cron
 
 on:
   schedule:
