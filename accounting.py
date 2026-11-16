@@ -43,7 +43,7 @@ def record_transaction(date_str, unit, amount, comment):
     print(f"New current balance for unit {unit}: {config['unites'][unit]['solde_courant']:.2f} $")
 
 def generate_monthly_dues(date_str=None):
-    # Génère automatiquement les cotisations du mois (négatif car c'est une charge due)
+    # Génère automatiquement les cotisations du mois en POSITIF (dette du propriétaire)
     config = load_config()
     
     if not date_str:
@@ -60,14 +60,14 @@ def generate_monthly_dues(date_str=None):
     print(f"--- GENERATING MONTHLY DUES FOR {month_name} (Date: {date_str}) ---")
     
     for unit, details in config["unites"].items():
-        # On met un signe MOINS (-) ici pour que la cotisation réduise le solde (crée la dette/charge)
-        monthly_amount = -abs(details["montant_mensuel_du"])
+        # Positif car c'est une cotisation due (créance)
+        monthly_amount = abs(details["montant_mensuel_du"])
         comment = f"Cotisation mensuelle {month_name}"
         record_transaction(date_str, unit, monthly_amount, comment)
 
 if __name__ == "__main__":
     # Cas 1 : Lancement automatique mensuel -> python3 accounting.py --monthly [YYYY-MM-DD optionnel]
-    if sys.argv[1] == "--monthly":
+    if len(sys.argv) > 1 and sys.argv[1] == "--monthly":
         date_arg = sys.argv[2] if len(sys.argv) > 2 else None
         generate_monthly_dues(date_arg)
 
@@ -93,7 +93,7 @@ if __name__ == "__main__":
         unit_input = input("Unit (503, 505, 507) : ").strip()
         
         try:
-            amount_input = input("Amount in $ (e.g., 300.00 pour un virement ou -144.00 pour une charge) : ").strip()
+            amount_input = input("Amount in $ (positif pour une cotisation, ex: 144.00 ou négatif pour un virement, ex: -144.00) : ").strip()
             amount = float(amount_input.replace(',', '.'))
         except ValueError:
             print("Error: Invalid amount.")
