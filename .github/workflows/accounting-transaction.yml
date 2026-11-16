@@ -1,4 +1,4 @@
-name: Manual Transaction Runner
+name: Accounting Transaction
 
 on:
   workflow_dispatch:
