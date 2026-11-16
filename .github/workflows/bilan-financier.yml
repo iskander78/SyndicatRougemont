@@ -44,4 +44,4 @@ jobs:
             DETAILS_FLAG="--details"
           fi
 
-          python banqueVirements.py "$FOLDER" $DETAILS_FLAG
+          python bilan-financier.py "$FOLDER" $DETAILS_FLAG
