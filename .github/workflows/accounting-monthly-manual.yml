@@ -1,0 +1,40 @@
+name: Monthly Dues Runner
+
+on:
+  schedule:
+    - cron: '0 0 1 * *'  # Le 1er de chaque mois à minuit UTC
+  workflow_dispatch:     # Permet aussi de le lancer en un clic manuellement
+
+permissions:
+  contents: write
+
+jobs:
+  run-monthly:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v3
+
+      - name: Configurer Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Installer les dépendances
+        run: |
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Exécuter le calcul mensuel
+        run: |
+          python3 accounting.py --monthly
+
+      - name: Pousser les modifications sur le dépôt GitHub
+        run: |
+          git config --global user.name "GitHub Actions Bot"
+          git config --global user.email "actions@github.com"
+          git add accounting.csv config.json
+          
+          COMMIT_MSG="Génération automatique des cotisations mensuelles"
+          
+          git diff --staged --quiet || git commit -m "$COMMIT_MSG"
+          git push
