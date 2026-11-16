@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: 'Date (laisser vide pour aujourd''hui)'
+        description: 'Date YYYY-MM-DD(laisser vide pour aujourd''hui)'
         required: false
         type: string
 
