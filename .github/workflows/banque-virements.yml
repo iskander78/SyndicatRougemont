@@ -1,4 +1,4 @@
-name: CIBC Bank Virements Runner
+name: Bilan Financier & Rapprochement
 
 on:
   workflow_dispatch:
