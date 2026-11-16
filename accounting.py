@@ -35,7 +35,8 @@ def record_transaction(date_str, unit, amount, comment):
         writer.writerow([date_str, unit, f"{amount:.2f}", comment])
 
     # Update running balance in config.json
-    config["unites"][unit]["solde_courant"] += amount
+    nouveau_solde = config["unites"][unit]["solde_courant"] + amount
+    config["unites"][unit]["solde_courant"] = round(nouveau_solde, 2)
     save_config(config)
 
     print(f"Success: Transaction recorded for unit {unit}.")
