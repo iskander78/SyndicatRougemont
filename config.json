@@ -8,13 +8,13 @@
                 "chaoucherachid46@gmail.com"
             ],
             "quote_part_pourcent": 36.0,
-            "montant_mensuel_du": -144.0,
+            "montant_mensuel_du": 144.0,
             "mots_cles_recherche": [
                 "chaouche",
                 "ben amar",
                 "briceno"
             ],
-            "solde_courant": 144.0,
+            "solde_courant": -144.0,
             "exceptions_depots": [
                 {
                     "date": "Jun 2, 2026",
