@@ -160,7 +160,7 @@ def outstanding_items(transactions, opening_balance):
 
 def make_unit_block(unit, info, transactions, month):
     current_balance = parse_amount(info["solde_courant"])
-    contribution_amount = parse_amount(info["cotisation_mensuelle"])
+    contribution_amount = parse_amount(info["montant_mensuel_du"])
     contributions = [
         transaction for transaction in transactions
         if is_monthly_contribution(transaction, month)
