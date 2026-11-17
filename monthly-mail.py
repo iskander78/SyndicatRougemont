@@ -12,6 +12,13 @@ from email.mime.text import MIMEText
 # Assure-toi d'importer ton service d'authentification Google/Gmail si nécessaire
 # from gdrive_utils import get_gmail_service  (ou équivalent selon ton installation)
 
+def parse_month(value):
+    try:
+        return datetime.strptime(value, "%Y-%m").date().replace(day=1)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "Le mois doit être au format AAAA-MM, par exemple 2026-12."
+        ) from exc
 
 def creer_brouillon_gmail_et_notifier(html_content, admin_email):
     """
