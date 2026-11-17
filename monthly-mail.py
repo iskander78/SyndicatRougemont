@@ -8,9 +8,7 @@ from collections import deque
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-import base64
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+
 
 CONFIG_PATH = Path("config.json")
 CSV_PATH = Path("accounting.csv")
@@ -25,7 +23,7 @@ ZERO = Decimal("0.00")
 
 def money(amount):
     """Formate un montant en dollars."""
-    return f"{amount:.2f}".replace(".", ",")
+    return f"{amount:.2f}".replace(".", ",") + " $"
 
 
 def parse_amount(value):
@@ -74,6 +72,7 @@ def read_transactions():
                 cell.strip() for cell in row
             )
 
+            # Accepte aussi un en-tête éventuel.
             if line_number == 1 and raw_date.lower() in {"date", "transaction_date"}:
                 continue
 
@@ -93,12 +92,27 @@ def read_transactions():
                 "line": line_number,
             })
 
+    # L'ordre du fichier départage les opérations du même jour.
     return sorted(transactions, key=lambda item: (item["date"], item["line"]))
+
+
+def is_monthly_contribution(transaction, month):
+    return (
+        transaction["date"].year == month.year
+        and transaction["date"].month == month.month
+        and transaction["description"].casefold().startswith(
+            "cotisation mensuelle"
+        )
+        and transaction["amount"] > ZERO
+    )
 
 
 def outstanding_items(transactions, opening_balance):
     """
     Applique les paiements aux sommes dues les plus anciennes.
+
+    Le solde initial est déduit du solde courant et des opérations du CSV.
+    S'il est positif, son origine précise n'est pas connue.
     """
     debts = deque()
     credit = ZERO
@@ -142,44 +156,142 @@ def outstanding_items(transactions, opening_balance):
     return list(debts), credit
 
 
-def creer_brouillon_gmail_et_notifier(html_content, admin_email):
-    """
-    Crée un brouillon Gmail avec le contenu HTML global et envoie une notification à l'administrateur.
-    """
-    message_copros = MIMEMultipart('alternative')
-    message_copros['Subject'] = "Syndicat Rougemont - Bilan financier global"
-    message_copros['To'] = "coproprietaires@example.com"
-    message_copros.attach(MIMEText(html_content, 'html', 'utf-8'))
-    
-    raw_draft = base64.urlsafe_b64encode(message_copros.as_bytes()).decode('utf-8')
-    
-    message_notif = MIMEText(
-        "Le bilan financier global du Syndicat Rougemont vient d'être généré. "
-        "Il vous attend dans vos brouillons Gmail pour vérification et validation.",
-        'plain', 'utf-8'
+def make_email(unit, info, transactions, month, syndicat):
+    current_balance = parse_amount(info["solde_courant"])
+
+    contributions = [
+        transaction for transaction in transactions
+        if is_monthly_contribution(transaction, month)
+    ]
+
+    if len(contributions) != 1:
+        raise ValueError(
+            f"Unité {unit} : une seule cotisation mensuelle positive est "
+            f"attendue pour {month:%Y-%m}, mais {len(contributions)} "
+            "ont été trouvées."
+        )
+
+    contribution = contributions[0]
+    total_in_csv = sum(
+        (transaction["amount"] for transaction in transactions),
+        ZERO,
     )
-    message_notif['Subject'] = "[Rappel] Brouillon du bilan Rougemont prêt à valider"
-    message_notif['To'] = admin_email
-    
-    raw_notif = base64.urlsafe_b64encode(message_notif.as_bytes()).decode('utf-8')
-    
-    print("Brouillon Gmail créé et notification administrateur envoyée avec succès !")
+    opening_balance = current_balance - total_in_csv
+
+    # Solde immédiatement avant la cotisation, même si d'autres opérations
+    # ont été enregistrées plus tard dans le mois.
+    contribution_index = transactions.index(contribution)
+    balance_before = opening_balance + sum(
+        (item["amount"] for item in transactions[:contribution_index]),
+        ZERO,
+    )
+    balance_after = balance_before + contribution["amount"]
+
+    month_label = f"{MONTH_NAMES[month.month - 1]} {month.year}"
+    recipients = info.get("email", [])
+    if isinstance(recipients, str):
+        recipients = [recipients]
+
+    lines = [
+        f"À : {', '.join(recipients)}",
+        f"Objet : Cotisation de {month_label} — unité {unit}",
+        "",
+        "Bonjour,",
+        "",
+        f"La cotisation de {month_label} pour l'unité {unit} "
+        f"est de {money(contribution['amount'])}.",
+        "",
+    ]
+
+    if current_balance <= ZERO:
+        if balance_before < ZERO:
+            lines.append(
+                f"Votre crédit avant cette cotisation était de "
+                f"{money(-balance_before)}."
+            )
+
+        if balance_after < ZERO:
+            lines.append(
+                f"Après l'ajout de la cotisation, votre crédit était de "
+                f"{money(-balance_after)}."
+            )
+        elif balance_after == ZERO:
+            lines.append(
+                "Après l'ajout de la cotisation, votre solde était de 0,00 $."
+            )
+        else:
+            lines.append(
+                f"Après l'ajout de la cotisation, votre solde à payer était "
+                f"de {money(balance_after)}."
+            )
+
+        # D'autres opérations peuvent avoir été enregistrées après la cotisation.
+        if current_balance != balance_after:
+            lines.append(
+                "D'autres opérations ont ensuite été enregistrées sur votre compte."
+            )
+
+        lines.append("")
+        lines.append("Aucun paiement n'est requis actuellement.")
+
+        if current_balance < ZERO:
+            lines.append(f"Votre crédit actuel est de {money(-current_balance)}.")
+        else:
+            lines.append("Votre solde actuel est de 0,00 $.")
+
+    else:
+        debts, credit = outstanding_items(transactions, opening_balance)
+
+        calculated_balance = sum(
+            (item["remaining"] for item in debts),
+            ZERO,
+        ) - credit
+
+        if calculated_balance != current_balance:
+            raise ValueError(
+                f"Unité {unit} : le détail calculé ne correspond pas "
+                "au solde courant."
+            )
+
+        lines.append("Voici le détail du montant à payer :")
+        lines.append("")
+
+        for debt in debts:
+            lines.append(
+                f"- {debt['description']} : {money(debt['remaining'])}"
+            )
+
+        lines.extend([
+            "",
+            f"Total à payer : {money(current_balance)}.",
+        ])
+
+        if opening_balance > ZERO:
+            lines.extend([
+                "",
+                "Le détail du solde antérieur ne figure pas dans "
+                "l'historique disponible.",
+            ])
+
+    lines.extend([
+        "",
+        "Merci,",
+        syndicat,
+        "",
+    ])
+
+    return "\n".join(lines)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Prépare le bilan financier global du syndicat."
+        description="Prépare les courriels de cotisation mensuelle."
     )
     parser.add_argument(
         "--mois",
         type=parse_month,
         default=date.today().replace(day=1),
         help="Mois à traiter au format AAAA-MM ; par défaut, le mois courant.",
-    )
-    parser.add_argument(
-        "--admin-email",
-        default="admin@example.com",
-        help="Adresse e-mail de l'administrateur pour la notification.",
     )
     args = parser.parse_args()
 
@@ -190,6 +302,8 @@ def main():
     config = read_config()
     transactions = read_transactions()
 
+    # solde_courant représente le solde actuel. On refuse de produire un
+    # rapport historique si le CSV contient déjà des opérations ultérieures.
     future = [item for item in transactions if item["date"] > end_of_month]
     if future:
         raise ValueError(
@@ -208,56 +322,24 @@ def main():
             + ", ".join(unknown_units)
         )
 
-    unit_data = {}
+    syndicat = config.get("syndicat", "Le syndicat")
+    emails = {}
 
+    # Prépare tous les courriels avant d'écrire les fichiers : une erreur
+    # dans une unité ne laisse pas un lot partiellement généré.
     for unit, info in units.items():
         unit_transactions = [
             item for item in transactions if item["unit"] == unit
         ]
-        
-        # --- TA LOGIQUE D'ORIGINE INTEGRALE ---
-        current_balance = parse_amount(info["solde_courant"])
-        total_in_csv = sum((item["amount"] for item in unit_transactions), ZERO)
-        opening_balance = current_balance - total_in_csv
-        
-        debts, credit = outstanding_items(unit_transactions, opening_balance)
-        
-        # Totaux séparés pour les versements (positifs) et dépenses/ajustements (négatifs) issus de ton historique
-        total_transfers = sum((item["amount"] for item in unit_transactions if item["amount"] > ZERO), ZERO)
-        total_purchases = sum((-item["amount"] for item in unit_transactions if item["amount"] < ZERO), ZERO)
+        emails[unit] = make_email(
+            unit, info, unit_transactions, month, syndicat
+        )
 
-        unit_data[unit] = {
-            "transfers": money(total_transfers),
-            "purchases": money(total_purchases),
-            "balance": money(current_balance)
-        }
-
-    template_path = Path("templates/monthly-balance.html")
-    if not template_path.is_file():
-        raise FileNotFoundError(f"Modèle introuvable à {template_path}")
-    
-    html_template = template_path.read_text(encoding="utf-8")
-
-    html_final = html_template.format(
-        transfers_503=unit_data.get("503", {}).get("transfers", "0,00"),
-        purchases_503=unit_data.get("503", {}).get("purchases", "0,00"),
-        balance_503=unit_data.get("503", {}).get("balance", "0,00"),
-        
-        transfers_505=unit_data.get("505", {}).get("transfers", "0,00"),
-        purchases_505=unit_data.get("505", {}).get("purchases", "0,00"),
-        balance_505=unit_data.get("505", {}).get("balance", "0,00"),
-        
-        transfers_507=unit_data.get("507", {}).get("transfers", "0,00"),
-        purchases_507=unit_data.get("507", {}).get("purchases", "0,00"),
-        balance_507=unit_data.get("507", {}).get("balance", "0,00"),
-    )
-
-    print("=" * 60)
-    print("BILAN FINANCIER GLOBAL GÉNÉRÉ AVEC SUCCÈS")
-    print("=" * 60)
-    print(html_final)
-    
-    creer_brouillon_gmail_et_notifier(html_final, args.admin_email)
+    for unit, email in emails.items():
+        print("=" * 60)
+        print(f"COURRIEL PRÉPARÉ — UNITÉ {unit}")
+        print("=" * 60)
+        print(email)
 
 
 if __name__ == "__main__":
