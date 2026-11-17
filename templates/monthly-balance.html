@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Syndicat Rougemont - Bilan financier global</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      color: #333333;
+      line-height: 1.6;
+      background-color: #f4f7f6;
+      margin: 0;
+      padding: 0;
+    }
+    .email-container {
+      max-width: 650px;
+      margin: 20px auto;
+      background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      border: 1px solid #e0e0e0;
+    }
+    .header {
+      background-color: #1a73e8;
+      color: #ffffff;
+      padding: 20px;
+      text-align: center;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+    .content {
+      padding: 25px;
+    }
+    .unit-box {
+      background: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 15px;
+      margin-bottom: 15px;
+      border-left: 4px solid #1a73e8;
+    }
+    .unit-box h3 {
+      margin-top: 0;
+      color: #1a73e8;
+      font-size: 16px;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 6px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .row.total {
+      font-weight: bold;
+      font-size: 15px;
+      color: #0b57d0;
+      border-top: 1px dashed #ddd;
+      padding-top: 8px;
+      margin-top: 8px;
+    }
+    .notes {
+      font-size: 13px;
+      color: #555555;
+      background: #f8f9fa;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 20px;
+    }
+    .footer {
+      margin-top: 25px;
+      font-size: 13px;
+      color: #666666;
+      border-top: 1px solid #eee;
+      padding-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="email-container">
+    <div class="header">
+      <h1>Syndicat Rougemont - Bilan Financier Global</h1>
+    </div>
+    
+    <div class="content">
+      <p>Bonjour à tous,</p>
+      
+      <p>Voici la mise à jour de la situation financière globale de notre copropriété, incluant l'ensemble des virements bancaires enregistrés et des dépenses/avances personnelles réalisées pour le syndicat.</p>
+
+      <h3>📊 Récapitulatif par Unité</h3>
+
+      <!-- UNITÉ 503 -->
+      <div class="unit-box">
+        <h3>Unité 503</h3>
+        <div class="row">
+          <span>Total des versements / virements :</span>
+          <span><strong>{transfers_503} $</strong></span>
+        </div>
+        <div class="row">
+          <span>Total des dépenses engagées :</span>
+          <span><strong>{purchases_503} $</strong></span>
+        </div>
+        <div class="row total">
+          <span>Solde net de l'unité :</span>
+          <span>{balance_503} $</span>
+        </div>
+      </div>
+
+      <!-- UNITÉ 505 -->
+      <div class="unit-box">
+        <h3>Unité 505</h3>
+        <div class="row">
+          <span>Total des versements / virements :</span>
+          <span><strong>{transfers_505} $</strong></span>
+        </div>
+        <div class="row">
+          <span>Total des dépenses engagées :</span>
+          <span><strong>{purchases_505} $</strong></span>
+        </div>
+        <div class="row total">
+          <span>Solde net de l'unité :</span>
+          <span>{balance_505} $</span>
+        </div>
+      </div>
+
+      <!-- UNITÉ 507 -->
+      <div class="unit-box">
+        <h3>Unité 507</h3>
+        <div class="row">
+          <span>Total des versements / virements :</span>
+          <span><strong>{transfers_507} $</strong></span>
+        </div>
+        <div class="row">
+          <span>Total des dépenses engagées :</span>
+          <span><strong>{purchases_507} $</strong></span>
+        </div>
+        <div class="row total">
+          <span>Solde net de l'unité :</span>
+          <span>{balance_507} $</span>
+        </div>
+      </div>
+
+      <div class="notes">
+        <strong>💡 Notes et justificatifs :</strong>
+        <ul style="margin: 5px 0 0 20px; padding: 0;">
+          <li>Les relevés bancaires officiels de notre compte CIBC ainsi que le registre des dépenses (<code>payments.csv</code>) servent de base à ce calcul.</li>
+          <li>Vous pouvez consulter le détail de chaque transaction dans les historiques ou en me contactant directement en cas de question.</li>
+        </ul>
+      </div>
+
+      <div class="footer">
+        <p>Cordialement,<br><br>
+        <strong>Imamkuli Tagiyev</strong><br>
+        Administrateur et Trésorier, Syndicat Rougemont<br>
+        <em>Unité 505</em></p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
