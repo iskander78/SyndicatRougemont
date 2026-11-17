@@ -1,3 +1,11 @@
+import argparse  # <--- Ajoute cette ligne ici
+import calendar
+import csv
+import json
+from collections import deque
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
 import base64
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
