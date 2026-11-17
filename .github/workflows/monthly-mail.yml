@@ -1,5 +1,8 @@
 name: Email Monthly
 
+on:  # Le 1er de chaque mois à minuit UTC
+  workflow_dispatch:
+
 permissions:
   contents: read
 
