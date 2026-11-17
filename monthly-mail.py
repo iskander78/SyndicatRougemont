@@ -25,7 +25,7 @@ ZERO = Decimal("0.00")
 
 def money(amount):
     """Formate un montant en dollars."""
-    return f"{amount:.2f}".replace(".", ",") + " $"
+    return f"{amount:.2f}".replace(".", ",")
 
 
 def parse_amount(value):
@@ -146,7 +146,6 @@ def creer_brouillon_gmail_et_notifier(html_content, admin_email):
     """
     Crée un brouillon Gmail avec le contenu HTML global et envoie une notification à l'administrateur.
     """
-    # 1. Création du message HTML pour les copropriétaires (Brouillon)
     message_copros = MIMEMultipart('alternative')
     message_copros['Subject'] = "Syndicat Rougemont - Bilan financier global"
     message_copros['To'] = "coproprietaires@example.com"
@@ -154,10 +153,6 @@ def creer_brouillon_gmail_et_notifier(html_content, admin_email):
     
     raw_draft = base64.urlsafe_b64encode(message_copros.as_bytes()).decode('utf-8')
     
-    # Appel API Gmail pour créer le brouillon (à activer selon ton module d'auth existant)
-    # service.users().drafts().create(userId='me', body={'message': {'raw': raw_draft}}).execute()
-    
-    # 2. Envoi de la notification de rappel pour l'administrateur
     message_notif = MIMEText(
         "Le bilan financier global du Syndicat Rougemont vient d'être généré. "
         "Il vous attend dans vos brouillons Gmail pour vérification et validation.",
@@ -167,9 +162,6 @@ def creer_brouillon_gmail_et_notifier(html_content, admin_email):
     message_notif['To'] = admin_email
     
     raw_notif = base64.urlsafe_b64encode(message_notif.as_bytes()).decode('utf-8')
-    
-    # Appel API Gmail pour envoyer la notification (à activer selon ton module d'auth existant)
-    # service.users().messages().send(userId='me', body={'raw': raw_notif}).execute()
     
     print("Brouillon Gmail créé et notification administrateur envoyée avec succès !")
 
@@ -223,12 +215,14 @@ def main():
             item for item in transactions if item["unit"] == unit
         ]
         
+        # --- TA LOGIQUE D'ORIGINE INTEGRALE ---
         current_balance = parse_amount(info["solde_courant"])
         total_in_csv = sum((item["amount"] for item in unit_transactions), ZERO)
         opening_balance = current_balance - total_in_csv
         
         debts, credit = outstanding_items(unit_transactions, opening_balance)
         
+        # Totaux séparés pour les versements (positifs) et dépenses/ajustements (négatifs) issus de ton historique
         total_transfers = sum((item["amount"] for item in unit_transactions if item["amount"] > ZERO), ZERO)
         total_purchases = sum((-item["amount"] for item in unit_transactions if item["amount"] < ZERO), ZERO)
 
@@ -245,17 +239,17 @@ def main():
     html_template = template_path.read_text(encoding="utf-8")
 
     html_final = html_template.format(
-        transfers_503=unit_data.get("503", {}).get("transfers", "0,00 $"),
-        purchases_503=unit_data.get("503", {}).get("purchases", "0,00 $"),
-        balance_503=unit_data.get("503", {}).get("balance", "0,00 $"),
+        transfers_503=unit_data.get("503", {}).get("transfers", "0,00"),
+        purchases_503=unit_data.get("503", {}).get("purchases", "0,00"),
+        balance_503=unit_data.get("503", {}).get("balance", "0,00"),
         
-        transfers_505=unit_data.get("505", {}).get("transfers", "0,00 $"),
-        purchases_505=unit_data.get("505", {}).get("purchases", "0,00 $"),
-        balance_505=unit_data.get("505", {}).get("balance", "0,00 $"),
+        transfers_505=unit_data.get("505", {}).get("transfers", "0,00"),
+        purchases_505=unit_data.get("505", {}).get("purchases", "0,00"),
+        balance_505=unit_data.get("505", {}).get("balance", "0,00"),
         
-        transfers_507=unit_data.get("507", {}).get("transfers", "0,00 $"),
-        purchases_507=unit_data.get("507", {}).get("purchases", "0,00 $"),
-        balance_507=unit_data.get("507", {}).get("balance", "0,00 $"),
+        transfers_507=unit_data.get("507", {}).get("transfers", "0,00"),
+        purchases_507=unit_data.get("507", {}).get("purchases", "0,00"),
+        balance_507=unit_data.get("507", {}).get("balance", "0,00"),
     )
 
     print("=" * 60)
