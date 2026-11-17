@@ -1,13 +1,5 @@
 name: Email Monthly
 
-on:
-  workflow_dispatch:
-    inputs:
-      mois:
-        description: "Mois à traiter (AAAA-MM). Laisser vide pour le mois courant."
-        required: false
-        type: string
-
 permissions:
   contents: read
 
