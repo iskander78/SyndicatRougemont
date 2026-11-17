@@ -4,6 +4,7 @@ import argparse
 import calendar
 import csv
 import json
+from html import escape
 from collections import deque
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -12,6 +13,7 @@ from pathlib import Path
 
 CONFIG_PATH = Path("config.json")
 CSV_PATH = Path("accounting.csv")
+MAIL_TEMPLATE = Path("templates/monthly-balance.html")
 
 MONTH_NAMES = [
     "janvier", "février", "mars", "avril", "mai", "juin",
@@ -156,131 +158,43 @@ def outstanding_items(transactions, opening_balance):
     return list(debts), credit
 
 
-def make_email(unit, info, transactions, month, syndicat):
+def make_unit_block(unit, info, transactions, month):
     current_balance = parse_amount(info["solde_courant"])
-
+    contribution_amount = parse_amount(info["cotisation_mensuelle"])
     contributions = [
         transaction for transaction in transactions
         if is_monthly_contribution(transaction, month)
     ]
-
     if len(contributions) != 1:
         raise ValueError(
             f"Unité {unit} : une seule cotisation mensuelle positive est "
-            f"attendue pour {month:%Y-%m}, mais {len(contributions)} "
-            "ont été trouvées."
+            f"attendue pour {month:%Y-%m}, mais {len(contributions)} ont été trouvées."
         )
-
     contribution = contributions[0]
-    total_in_csv = sum(
-        (transaction["amount"] for transaction in transactions),
-        ZERO,
+    if contribution["amount"] != contribution_amount:
+        raise ValueError(
+            f"Unité {unit} : la cotisation du CSV ne correspond pas à config.json."
+        )
+    index = transactions.index(contribution)
+    # Le solde courant inclut toutes les transactions du CSV.
+    balance_before = current_balance - sum(
+        (item["amount"] for item in transactions[index:]), ZERO
     )
-    opening_balance = current_balance - total_in_csv
-
-    # Solde immédiatement avant la cotisation, même si d'autres opérations
-    # ont été enregistrées plus tard dans le mois.
-    contribution_index = transactions.index(contribution)
-    balance_before = opening_balance + sum(
-        (item["amount"] for item in transactions[:contribution_index]),
-        ZERO,
-    )
-    balance_after = balance_before + contribution["amount"]
-
-    month_label = f"{MONTH_NAMES[month.month - 1]} {month.year}"
-    recipients = info.get("email", [])
-    if isinstance(recipients, str):
-        recipients = [recipients]
-
-    lines = [
-        f"À : {', '.join(recipients)}",
-        f"Objet : Cotisation de {month_label} — unité {unit}",
-        "",
-        "Bonjour,",
-        "",
-        f"La cotisation de {month_label} pour l'unité {unit} "
-        f"est de {money(contribution['amount'])}.",
-        "",
-    ]
-
-    if current_balance <= ZERO:
-        if balance_before < ZERO:
-            lines.append(
-                f"Votre crédit avant cette cotisation était de "
-                f"{money(-balance_before)}."
-            )
-
-        if balance_after < ZERO:
-            lines.append(
-                f"Après l'ajout de la cotisation, votre crédit était de "
-                f"{money(-balance_after)}."
-            )
-        elif balance_after == ZERO:
-            lines.append(
-                "Après l'ajout de la cotisation, votre solde était de 0,00 $."
-            )
-        else:
-            lines.append(
-                f"Après l'ajout de la cotisation, votre solde à payer était "
-                f"de {money(balance_after)}."
-            )
-
-        # D'autres opérations peuvent avoir été enregistrées après la cotisation.
-        if current_balance != balance_after:
-            lines.append(
-                "D'autres opérations ont ensuite été enregistrées sur votre compte."
-            )
-
-        lines.append("")
-        lines.append("Aucun paiement n'est requis actuellement.")
-
-        if current_balance < ZERO:
-            lines.append(f"Votre crédit actuel est de {money(-current_balance)}.")
-        else:
-            lines.append("Votre solde actuel est de 0,00 $.")
-
+    if balance_before < ZERO:
+        previous_label = "Crédit disponible précédent :"
+        previous_value = money(-balance_before)
     else:
-        debts, credit = outstanding_items(transactions, opening_balance)
-
-        calculated_balance = sum(
-            (item["remaining"] for item in debts),
-            ZERO,
-        ) - credit
-
-        if calculated_balance != current_balance:
-            raise ValueError(
-                f"Unité {unit} : le détail calculé ne correspond pas "
-                "au solde courant."
-            )
-
-        lines.append("Voici le détail du montant à payer :")
-        lines.append("")
-
-        for debt in debts:
-            lines.append(
-                f"- {debt['description']} : {money(debt['remaining'])}"
-            )
-
-        lines.extend([
-            "",
-            f"Total à payer : {money(current_balance)}.",
-        ])
-
-        if opening_balance > ZERO:
-            lines.extend([
-                "",
-                "Le détail du solde antérieur ne figure pas dans "
-                "l'historique disponible.",
-            ])
-
-    lines.extend([
-        "",
-        "Merci,",
-        syndicat,
-        "",
-    ])
-
-    return "\n".join(lines)
+        previous_label = "Solde précédent :"
+        previous_value = money(balance_before)
+    total = money(max(current_balance, ZERO))
+    if current_balance < ZERO:
+        total += f" (crédit disponible : {money(-current_balance)})"
+    return f'''<div class="unit-box">
+  <h3>Unité {escape(str(unit))}</h3>
+  <div class="row"><span>{previous_label}</span><span><strong>{previous_value}</strong></span></div>
+  <div class="row"><span>Cotisation du mois :</span><span><strong>{money(contribution_amount)}</strong></span></div>
+  <div class="row total"><span>Solde à payer :</span><span>{total}</span></div>
+</div>'''
 
 
 def main():
@@ -322,24 +236,22 @@ def main():
             + ", ".join(unknown_units)
         )
 
-    syndicat = config.get("syndicat", "Le syndicat")
-    emails = {}
-
-    # Prépare tous les courriels avant d'écrire les fichiers : une erreur
-    # dans une unité ne laisse pas un lot partiellement généré.
+    blocks = []
     for unit, info in units.items():
         unit_transactions = [
             item for item in transactions if item["unit"] == unit
         ]
-        emails[unit] = make_email(
-            unit, info, unit_transactions, month, syndicat
-        )
+        blocks.append(make_unit_block(unit, info, unit_transactions, month))
 
-    for unit, email in emails.items():
-        print("=" * 60)
-        print(f"COURRIEL PRÉPARÉ — UNITÉ {unit}")
-        print("=" * 60)
-        print(email)
+    template = MAIL_TEMPLATE.read_text(encoding="utf-8")
+    placeholder = "{units_html_blocks}"
+    if template.count(placeholder) != 1:
+        raise ValueError("Le gabarit doit contenir exactement un {units_html_blocks}.")
+    # Le gabarit fourni utilise des accolades doubles dans son CSS.
+    html = template.replace("{{", "{").replace("}}", "}")
+    html = html.replace(placeholder, "\n".join(blocks))
+    Path("bilan.html").write_text(html, encoding="utf-8")
+    print("Bilan généré : bilan.html")
 
 
 if __name__ == "__main__":
