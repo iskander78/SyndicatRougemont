@@ -89,66 +89,17 @@
     <div class="content">
       <p>Bonjour à tous,</p>
       
-      <p>Voici la mise à jour de la situation financière globale de notre copropriété, incluant l'ensemble des virements bancaires enregistrés et des dépenses/avances personnelles réalisées pour le syndicat.</p>
+      <p>Voici la mise à jour de la situation financière globale de notre copropriété pour le mois en cours, détaillant pour chaque unité le solde antérieur, la cotisation mensuelle et le montant à payer.</p>
 
       <h3>📊 Récapitulatif par Unité</h3>
 
-      <!-- UNITÉ 503 -->
-      <div class="unit-box">
-        <h3>Unité 503</h3>
-        <div class="row">
-          <span>Total des versements / virements :</span>
-          <span><strong>{transfers_503} $</strong></span>
-        </div>
-        <div class="row">
-          <span>Total des dépenses engagées :</span>
-          <span><strong>{purchases_503} $</strong></span>
-        </div>
-        <div class="row total">
-          <span>Solde net de l'unité :</span>
-          <span>{balance_503} $</span>
-        </div>
-      </div>
-
-      <!-- UNITÉ 505 -->
-      <div class="unit-box">
-        <h3>Unité 505</h3>
-        <div class="row">
-          <span>Total des versements / virements :</span>
-          <span><strong>{transfers_505} $</strong></span>
-        </div>
-        <div class="row">
-          <span>Total des dépenses engagées :</span>
-          <span><strong>{purchases_505} $</strong></span>
-        </div>
-        <div class="row total">
-          <span>Solde net de l'unité :</span>
-          <span>{balance_505} $</span>
-        </div>
-      </div>
-
-      <!-- UNITÉ 507 -->
-      <div class="unit-box">
-        <h3>Unité 507</h3>
-        <div class="row">
-          <span>Total des versements / virements :</span>
-          <span><strong>{transfers_507} $</strong></span>
-        </div>
-        <div class="row">
-          <span>Total des dépenses engagées :</span>
-          <span><strong>{purchases_507} $</strong></span>
-        </div>
-        <div class="row total">
-          <span>Solde net de l'unité :</span>
-          <span>{balance_507} $</span>
-        </div>
-      </div>
+      {units_html_blocks}
 
       <div class="notes">
         <strong>💡 Notes et justificatifs :</strong>
         <ul style="margin: 5px 0 0 20px; padding: 0;">
-          <li>Les relevés bancaires officiels de notre compte CIBC ainsi que le registre des dépenses (<code>payments.csv</code>) servent de base à ce calcul.</li>
-          <li>Vous pouvez consulter le détail de chaque transaction dans les historiques ou en me contactant directement en cas de question.</li>
+          <li>Les calculs s'appuient sur les données de notre compte CIBC et le registre des transactions.</li>
+          <li>En cas de question sur le détail de votre compte, n'hésitez pas à me contacter directement.</li>
         </ul>
       </div>
 
