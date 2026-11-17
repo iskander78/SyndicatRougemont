@@ -1,4 +1,6 @@
-import argparse  # <--- Ajoute cette ligne ici
+#!/usr/bin/env python3
+
+import argparse
 import calendar
 import csv
 import json
@@ -9,8 +11,29 @@ from pathlib import Path
 import base64
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-# Assure-toi d'importer ton service d'authentification Google/Gmail si nécessaire
-# from gdrive_utils import get_gmail_service  (ou équivalent selon ton installation)
+
+CONFIG_PATH = Path("config.json")
+CSV_PATH = Path("accounting.csv")
+
+MONTH_NAMES = [
+    "janvier", "février", "mars", "avril", "mai", "juin",
+    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+]
+
+ZERO = Decimal("0.00")
+
+
+def money(amount):
+    """Formate un montant en dollars."""
+    return f"{amount:.2f}".replace(".", ",") + " $"
+
+
+def parse_amount(value):
+    try:
+        return Decimal(str(value).strip())
+    except InvalidOperation as exc:
+        raise ValueError(f"Montant invalide : {value!r}") from exc
+
 
 def parse_month(value):
     try:
@@ -20,23 +43,118 @@ def parse_month(value):
             "Le mois doit être au format AAAA-MM, par exemple 2026-12."
         ) from exc
 
+
+def read_config():
+    with CONFIG_PATH.open(encoding="utf-8") as file:
+        config = json.load(file, parse_float=Decimal)
+
+    if "unites" not in config:
+        raise ValueError("La clé 'unites' est absente de config.json.")
+
+    return config
+
+
+def read_transactions():
+    transactions = []
+
+    with CSV_PATH.open(encoding="utf-8-sig", newline="") as file:
+        reader = csv.reader(file)
+
+        for line_number, row in enumerate(reader, start=1):
+            if not row or all(not cell.strip() for cell in row):
+                continue
+
+            if len(row) != 4:
+                raise ValueError(
+                    f"Ligne {line_number} du CSV : 4 colonnes attendues, "
+                    f"{len(row)} trouvées."
+                )
+
+            raw_date, unit, raw_amount, description = (
+                cell.strip() for cell in row
+            )
+
+            if line_number == 1 and raw_date.lower() in {"date", "transaction_date"}:
+                continue
+
+            try:
+                transaction_date = date.fromisoformat(raw_date)
+                amount = parse_amount(raw_amount)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Ligne {line_number} du CSV invalide : {exc}"
+                ) from exc
+
+            transactions.append({
+                "date": transaction_date,
+                "unit": unit,
+                "amount": amount,
+                "description": description,
+                "line": line_number,
+            })
+
+    return sorted(transactions, key=lambda item: (item["date"], item["line"]))
+
+
+def outstanding_items(transactions, opening_balance):
+    """
+    Applique les paiements aux sommes dues les plus anciennes.
+    """
+    debts = deque()
+    credit = ZERO
+
+    if opening_balance > ZERO:
+        debts.append({
+            "description": "Solde antérieur au début de l'historique disponible",
+            "remaining": opening_balance,
+        })
+    elif opening_balance < ZERO:
+        credit = -opening_balance
+
+    for transaction in transactions:
+        amount = transaction["amount"]
+
+        if amount > ZERO:
+            used_credit = min(credit, amount)
+            credit -= used_credit
+            remaining = amount - used_credit
+
+            if remaining > ZERO:
+                debts.append({
+                    "description": transaction["description"],
+                    "remaining": remaining,
+                })
+
+        elif amount < ZERO:
+            payment = -amount
+
+            while payment > ZERO and debts:
+                oldest = debts[0]
+                applied = min(payment, oldest["remaining"])
+                oldest["remaining"] -= applied
+                payment -= applied
+
+                if oldest["remaining"] == ZERO:
+                    debts.popleft()
+
+            credit += payment
+
+    return list(debts), credit
+
+
 def creer_brouillon_gmail_et_notifier(html_content, admin_email):
     """
     Crée un brouillon Gmail avec le contenu HTML global et envoie une notification à l'administrateur.
     """
-    # Exemple d'initialisation du service Gmail (adapte selon ton module d'authentification existant)
-    # service = get_gmail_service()
-    
     # 1. Création du message HTML pour les copropriétaires (Brouillon)
     message_copros = MIMEMultipart('alternative')
     message_copros['Subject'] = "Syndicat Rougemont - Bilan financier global"
-    # Remplace par les adresses des copropriétaires ou laisse vide si géré dans Gmail
-    message_copros['To'] = "coproprietaires@example.com" 
+    message_copros['To'] = "coproprietaires@example.com"
     message_copros.attach(MIMEText(html_content, 'html', 'utf-8'))
     
     raw_draft = base64.urlsafe_b64encode(message_copros.as_bytes()).decode('utf-8')
     
-    # Appel API Gmail pour créer le brouillon :
+    # Appel API Gmail pour créer le brouillon (à activer selon ton module d'auth existant)
     # service.users().drafts().create(userId='me', body={'message': {'raw': raw_draft}}).execute()
     
     # 2. Envoi de la notification de rappel pour l'administrateur
@@ -50,7 +168,7 @@ def creer_brouillon_gmail_et_notifier(html_content, admin_email):
     
     raw_notif = base64.urlsafe_b64encode(message_notif.as_bytes()).decode('utf-8')
     
-    # Appel API Gmail pour envoyer la notification :
+    # Appel API Gmail pour envoyer la notification (à activer selon ton module d'auth existant)
     # service.users().messages().send(userId='me', body={'raw': raw_notif}).execute()
     
     print("Brouillon Gmail créé et notification administrateur envoyée avec succès !")
@@ -98,9 +216,6 @@ def main():
             + ", ".join(unknown_units)
         )
 
-    syndicat = config.get("syndicat", "Le syndicat")
-    
-    # Dictionnaire pour stocker les données calculées par unité pour le template HTML
     unit_data = {}
 
     for unit, info in units.items():
@@ -108,14 +223,12 @@ def main():
             item for item in transactions if item["unit"] == unit
         ]
         
-        # On conserve ta logique exacte de calcul des montants
         current_balance = parse_amount(info["solde_courant"])
         total_in_csv = sum((item["amount"] for item in unit_transactions), ZERO)
         opening_balance = current_balance - total_in_csv
         
         debts, credit = outstanding_items(unit_transactions, opening_balance)
         
-        # Calcul des versements (positifs) et dépenses/achats (négatifs ou selon ta structure)
         total_transfers = sum((item["amount"] for item in unit_transactions if item["amount"] > ZERO), ZERO)
         total_purchases = sum((-item["amount"] for item in unit_transactions if item["amount"] < ZERO), ZERO)
 
@@ -125,14 +238,12 @@ def main():
             "balance": money(current_balance)
         }
 
-    # 1. Charger le modèle HTML depuis le dossier templates
     template_path = Path("templates/monthly-balance.html")
     if not template_path.is_file():
         raise FileNotFoundError(f"Modèle introuvable à {template_path}")
     
     html_template = template_path.read_text(encoding="utf-8")
 
-    # 2. Remplir le template avec les données des unités 503, 505 et 507
     html_final = html_template.format(
         transfers_503=unit_data.get("503", {}).get("transfers", "0,00 $"),
         purchases_503=unit_data.get("503", {}).get("purchases", "0,00 $"),
@@ -147,13 +258,11 @@ def main():
         balance_507=unit_data.get("507", {}).get("balance", "0,00 $"),
     )
 
-    # 3. Affichage console (pour debug local) et création du brouillon Gmail
     print("=" * 60)
     print("BILAN FINANCIER GLOBAL GÉNÉRÉ AVEC SUCCÈS")
     print("=" * 60)
     print(html_final)
     
-    # Appel de la fonction de création du brouillon et notification
     creer_brouillon_gmail_et_notifier(html_final, args.admin_email)
 
 
