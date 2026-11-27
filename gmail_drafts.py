@@ -21,22 +21,30 @@ def get_gmail_service():
   return build("gmail", "v1", credentials=creds)
 
 
-def create_html_draft(
-    html_content: str, subject: str, to_emails: list[str] | None = None
-) -> str:
-  service = get_gmail_service()
+def create_html_draft(html_content: str, subject: str, to_emails: list | None = None) -> str:
+    service = get_gmail_service()
 
-  message = MIMEMultipart("alternative")
-  message["Subject"] = subject
-  if to_emails:
-    message["To"] = ", ".join(to_emails)
-  message.attach(MIMEText(html_content, "html", "utf-8"))
+    message = MIMEMultipart("alternative")
+    message["Subject"] = subject
 
-  raw = base64.urlsafe_b64encode(message.as_bytes()).decode("utf-8")
-  draft = (
-      service.users()
-      .drafts()
-      .create(userId="me", body={"message": {"raw": raw}})
-      .execute()
-  )
-  return draft["id"]
+    emails_propres: list[str] = []
+    if to_emails:
+        for item in to_emails:
+            if isinstance(item, list):
+                emails_propres.extend([e.strip() for e in item if isinstance(e, str) and e.strip()])
+            elif isinstance(item, str) and item.strip():
+                emails_propres.append(item.strip())
+
+    if emails_propres:
+        message["To"] = ", ".join(emails_propres)
+
+    message.attach(MIMEText(html_content, "html", "utf-8"))
+
+    raw = base64.urlsafe_b64encode(message.as_bytes()).decode("utf-8")
+    draft = (
+        service.users()
+        .drafts()
+        .create(userId="me", body={"message": {"raw": raw}})
+        .execute()
+    )
+    return draft["id"]
