@@ -19,10 +19,16 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Installer les dépendances Gmail
+        run: pip install google-api-python-client google-auth
+
       - name: Afficher les courriels préparés
         env:
           MOIS: ${{ inputs.mois }}
           TZ: America/Toronto
+          GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
+          GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
+          GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
         run: |
           if [ -n "$MOIS" ]; then
             python monthly-mail.py --mois "$MOIS"
