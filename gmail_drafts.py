@@ -5,12 +5,12 @@ import os
 
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
+from google.auth.transport.requests import Request
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.compose"]
 
 
 def get_gmail_service():
-  print(os.environ["GMAIL_CLIENT_ID"], os.environ["GMAIL_REFRESH_TOKEN"], os.environ["GMAIL_CLIENT_SECRET"])
   creds = Credentials(
       token=None,
       refresh_token=os.environ["GMAIL_REFRESH_TOKEN"],
@@ -19,6 +19,11 @@ def get_gmail_service():
       client_secret=os.environ["GMAIL_CLIENT_SECRET"],
       scopes=SCOPES,
   )
+  try:
+    creds.refresh(Request())
+  except Exception as e:
+    print("ERREUR REFRESH :", repr(e))
+    raise
   return build("gmail", "v1", credentials=creds)
 
 
