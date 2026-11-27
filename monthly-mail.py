@@ -9,6 +9,7 @@ from collections import deque
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from gmail_drafts import create_html_draft
 
 
 CONFIG_PATH = Path("config.json")
@@ -250,7 +251,22 @@ def main():
     # Le gabarit fourni utilise des accolades doubles dans son CSS.
     html = template.replace("{{", "{").replace("}}", "}")
     html = html.replace(placeholder, "\n".join(blocks))
+    
     Path("bilan.html").write_text(html, encoding="utf-8")
+
+    if os.environ.get("GMAIL_REFRESH_TOKEN"):
+      destinataires = [
+          info["email"] for info in units.values() if info.get("email")
+      ]
+      draft_id = create_html_draft(
+          html_content=html,
+          subject=f"Syndicat Rougemont - Bilan financier ({month})",
+          to_emails=destinataires,
+      )
+      print(f"Brouillon Gmail créé (ID : {draft_id})")
+    else:
+      print("GMAIL_REFRESH_TOKEN absent : brouillon Gmail ignoré.")
+
     print("Bilan généré : bilan.html")
 
 
