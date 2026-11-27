@@ -10,6 +10,7 @@ SCOPES = ["https://www.googleapis.com/auth/gmail.compose"]
 
 
 def get_gmail_service():
+  print(os.environ["GMAIL_CLIENT_ID"], os.environ["GMAIL_REFRESH_TOKEN"], os.environ["GMAIL_CLIENT_SECRET"])
   creds = Credentials(
       token=None,
       refresh_token=os.environ["GMAIL_REFRESH_TOKEN"],
