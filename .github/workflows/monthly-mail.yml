@@ -26,9 +26,9 @@ jobs:
         env:
           MOIS: ${{ inputs.mois }}
           TZ: America/Toronto
-          GMAIL_CLIENT_ID: ${{ secrets.GMAIL_CLIENT_ID }}
-          GMAIL_CLIENT_SECRET: ${{ secrets.GMAIL_CLIENT_SECRET }}
-          GMAIL_REFRESH_TOKEN: ${{ secrets.GMAIL_REFRESH_TOKEN }}
+          GMAIL_CLIENT_ID: ${{ vars.GMAIL_CLIENT_ID }}
+          GMAIL_CLIENT_SECRET: ${{ vars.GMAIL_CLIENT_SECRET }}
+          GMAIL_REFRESH_TOKEN: ${{ vars.GMAIL_REFRESH_TOKEN }}
         run: |
           if [ -n "$MOIS" ]; then
             python monthly-mail.py --mois "$MOIS"
