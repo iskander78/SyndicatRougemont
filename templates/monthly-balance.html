@@ -3,84 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <title>Syndicat Rougemont - Bilan financier global</title>
-  <style>
-    body {{
-      font-family: Arial, sans-serif;
-      color: #333333;
-      line-height: 1.6;
-      background-color: #f4f7f6;
-      margin: 0;
-      padding: 0;
-    }}
-    .email-container {{
-      max-width: 650px;
-      margin: 20px auto;
-      background: #ffffff;
-      border-radius: 8px;
-      overflow: hidden;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-      border: 1px solid #e0e0e0;
-    }}
-    .header {{
-      background-color: #1a73e8;
-      color: #ffffff;
-      padding: 20px;
-      text-align: center;
-    }}
-    .header h1 {{
-      margin: 0;
-      font-size: 20px;
-    }}
-    .content {{
-      padding: 25px;
-    }}
-    .unit-box {{
-      background: #fafafa;
-      border: 1px solid #e0e0e0;
-      border-radius: 6px;
-      padding: 15px;
-      margin-bottom: 15px;
-      border-left: 4px solid #1a73e8;
-    }}
-    .unit-box h3 {{
-      margin-top: 0;
-      color: #1a73e8;
-      font-size: 16px;
-      border-bottom: 1px solid #eee;
-      padding-bottom: 6px;
-    }}
-    .row {{
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 8px;
-      font-size: 14px;
-    }}
-    .row.total {{
-      font-weight: bold;
-      font-size: 15px;
-      color: #0b57d0;
-      border-top: 1px dashed #ddd;
-      padding-top: 8px;
-      margin-top: 8px;
-    }}
-    .footer {{
-      margin-top: 25px;
-      font-size: 13px;
-      color: #666666;
-      border-top: 1px solid #eee;
-      padding-top: 15px;
-    }}
-  </style>
 </head>
-<body>
-  <div class="email-container">
-    <div class="header">
-      <h2>Syndicat Rougemont - Bilan Financier Global</h2>
+<body style="font-family: Arial, sans-serif; color: #333333; line-height: 1.6; background-color: #f4f7f6; margin: 0; padding: 0;">
+  <div style="max-width: 650px; margin: 20px auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; border: 1px solid #e0e0e0;">
+    <div style="background-color: #1a73e8; color: #ffffff; padding: 20px; text-align: center;">
+      <h2 style="margin: 0; font-size: 20px; font-weight: bold; color: #ffffff;">Syndicat Rougemont - Bilan Financier Global</h2>
     </div>
-    <div class="content">      
-      <p>Voici la mise à jour de la situation financière globale de notre copropriété pour le mois en cours, détaillant pour chaque unité le solde antérieur, la cotisation mensuelle et le montant à payer.</p>
-      <h3>📊 Récapitulatif par Unité</h3>
+    <div style="padding: 25px;">
+      <p style="margin-top: 0; margin-bottom: 16px; font-size: 14px; color: #333333;">
+        Voici la mise à jour de la situation financière globale de notre copropriété pour le mois en cours, détaillant pour chaque unité le solde antérieur, la cotisation mensuelle et le montant à payer.
+      </p>
+      <h3 style="margin-top: 0; margin-bottom: 14px; font-size: 16px; color: #1a73e8;">📊 Récapitulatif par Unité</h3>
       {units_html_blocks}
+      <div style="margin-top: 25px; font-size: 13px; color: #666666; border-top: 1px solid #eeeeee; padding-top: 15px;">
+        Syndicat des copropriétaires du 503, 505 et 507, rue Rougemont, Longueuil.
+      </div>
     </div>
   </div>
 </body>
