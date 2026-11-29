@@ -160,7 +160,7 @@ def outstanding_items(transactions, opening_balance):
     return list(debts), credit
 
 
-def make_unit_block(unit, info, transactions, month):
+def make_unit_block(unit, info, transactions, month, period_label):
     current_balance = parse_amount(info["solde_courant"])
     contribution_amount = parse_amount(info["montant_mensuel_du"])
     contributions = [
@@ -193,6 +193,7 @@ def make_unit_block(unit, info, transactions, month):
         total += f" (crédit disponible : {money(-current_balance)})"
 
     unit_escaped = escape(str(unit))
+    period_escaped = escape(period_label)
     prev_label_escaped = escape(previous_label)
     prev_val_escaped = escape(previous_value)
     contrib_escaped = escape(money(contribution_amount))
@@ -206,7 +207,7 @@ def make_unit_block(unit, info, transactions, month):
       <td align="right" style="padding: 4px 0; font-weight: bold;">{prev_val_escaped}</td>
     </tr>
     <tr>
-      <td style="padding: 4px 0;">Cotisation du mois :</td>
+      <td style="padding: 4px 0;">Cotisation du mois ({period_escaped}) :</td>
       <td align="right" style="padding: 4px 0; font-weight: bold;">{contrib_escaped}</td>
     </tr>
     <tr>
@@ -232,6 +233,8 @@ def main():
     month = args.mois
     last_day = calendar.monthrange(month.year, month.month)[1]
     end_of_month = month.replace(day=last_day)
+    period_label = f"{MONTH_NAMES[month.month - 1]} {month.year}"
+    due_date_label = f"1er {period_label}"
 
     config = read_config()
     transactions = read_transactions()
@@ -261,30 +264,36 @@ def main():
         unit_transactions = [
             item for item in transactions if item["unit"] == unit
         ]
-        blocks.append(make_unit_block(unit, info, unit_transactions, month))
+        blocks.append(
+            make_unit_block(unit, info, unit_transactions, month, period_label)
+        )
 
     template = MAIL_TEMPLATE.read_text(encoding="utf-8")
     placeholder = "{units_html_blocks}"
     if template.count(placeholder) != 1:
         raise ValueError("Le gabarit doit contenir exactement un {units_html_blocks}.")
-    # Le gabarit fourni utilise des accolades doubles dans son CSS.
-    html = template.replace("{{", "{").replace("}}", "}")
-    html = html.replace(placeholder, "\n".join(blocks))
-    
+
+    html = (
+        template
+        .replace("{period_label}", escape(period_label))
+        .replace("{due_date_label}", escape(due_date_label))
+        .replace(placeholder, "\n".join(blocks))
+    )
+
     Path("bilan.html").write_text(html, encoding="utf-8")
 
     if os.environ.get("GMAIL_REFRESH_TOKEN"):
-      destinataires = [
-          info["email"] for info in units.values() if info.get("email")
-      ]
-      draft_id = create_html_draft(
-          html_content=html,
-          subject=f"Syndicat Rougemont - Bilan financier ({month})",
-          to_emails=destinataires,
-      )
-      print(f"Brouillon Gmail créé (ID : {draft_id})")
+        destinataires = [
+            info["email"] for info in units.values() if info.get("email")
+        ]
+        draft_id = create_html_draft(
+            html_content=html,
+            subject=f"Syndicat Rougemont - Bilan financier ({period_label})",
+            to_emails=destinataires,
+        )
+        print(f"Brouillon Gmail créé (ID : {draft_id})")
     else:
-      print("GMAIL_REFRESH_TOKEN absent : brouillon Gmail ignoré.")
+        print("GMAIL_REFRESH_TOKEN absent : brouillon Gmail ignoré.")
 
     print("Bilan généré : bilan.html")
 
