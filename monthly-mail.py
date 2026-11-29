@@ -191,11 +191,29 @@ def make_unit_block(unit, info, transactions, month):
     total = money(max(current_balance, ZERO))
     if current_balance < ZERO:
         total += f" (crédit disponible : {money(-current_balance)})"
-    return f'''<div class="unit-box">
-  <h3>Unité {escape(str(unit))}</h3>
-  <div class="row"><span>{previous_label}</span><span><strong>{previous_value}</strong></span></div>
-  <div class="row"><span>Cotisation du mois :</span><span><strong>{money(contribution_amount)}</strong></span></div>
-  <div class="row total"><span>Solde à payer :</span><span>{total}</span></div>
+
+    unit_escaped = escape(str(unit))
+    prev_label_escaped = escape(previous_label)
+    prev_val_escaped = escape(previous_value)
+    contrib_escaped = escape(money(contribution_amount))
+    total_escaped = escape(total)
+
+    return f'''<div style="background-color: #fafafa; border: 1px solid #e0e0e0; border-left: 4px solid #1a73e8; border-radius: 6px; padding: 15px; margin-bottom: 15px;">
+  <h3 style="margin-top: 0; margin-bottom: 10px; color: #1a73e8; font-size: 16px; border-bottom: 1px solid #eeeeee; padding-bottom: 6px;">Unité {unit_escaped}</h3>
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; font-size: 14px; color: #333333;">
+    <tr>
+      <td style="padding: 4px 0;">{prev_label_escaped}</td>
+      <td align="right" style="padding: 4px 0; font-weight: bold;">{prev_val_escaped}</td>
+    </tr>
+    <tr>
+      <td style="padding: 4px 0;">Cotisation du mois :</td>
+      <td align="right" style="padding: 4px 0; font-weight: bold;">{contrib_escaped}</td>
+    </tr>
+    <tr>
+      <td style="padding: 8px 0 2px 0; font-weight: bold; font-size: 15px; color: #0b57d0; border-top: 1px dashed #dddddd;">Solde à payer :</td>
+      <td align="right" style="padding: 8px 0 2px 0; font-weight: bold; font-size: 15px; color: #0b57d0; border-top: 1px dashed #dddddd;">{total_escaped}</td>
+    </tr>
+  </table>
 </div>'''
 
 
