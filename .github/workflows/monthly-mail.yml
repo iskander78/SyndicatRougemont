@@ -1,7 +1,13 @@
 name: Email Monthly
 
-on:  # Le 1er de chaque mois à minuit UTC
+on:
+  schedule:
+    - cron: '0 14 2 * *' # Le 2 de chaque mois à 14h UTC (9h EST / 10h EDT à Montréal)
   workflow_dispatch:
+    inputs:
+      mois:
+        description: 'Mois à traiter (AAAA-MM), optionnel'
+        required: false
 
 permissions:
   contents: read
