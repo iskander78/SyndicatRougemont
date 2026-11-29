@@ -2,18 +2,18 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Syndicat Rougemont - Bilan financier global</title>
+  <title>Syndicat Rougemont - Bilan financier global ({period_label})</title>
 </head>
 <body style="font-family: Arial, sans-serif; color: #333333; line-height: 1.6; background-color: #f4f7f6; margin: 0; padding: 0;">
   <div style="max-width: 650px; margin: 20px auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; border: 1px solid #e0e0e0;">
     <div style="background-color: #1a73e8; color: #ffffff; padding: 20px; text-align: center;">
-      <h2 style="margin: 0; font-size: 20px; font-weight: bold; color: #ffffff;">Syndicat Rougemont - Bilan Financier Global</h2>
+      <h2 style="margin: 0; font-size: 20px; font-weight: bold; color: #ffffff;">Syndicat Rougemont - Bilan Financier Global ({period_label})</h2>
     </div>
     <div style="padding: 25px;">
       <p style="margin-top: 0; margin-bottom: 16px; font-size: 14px; color: #333333;">
-        Voici la mise à jour de la situation financière globale de notre copropriété pour le mois en cours, détaillant pour chaque unité le solde antérieur, la cotisation mensuelle et le montant à payer.
+        Voici la mise à jour de la situation financière globale de notre copropriété pour le mois de <strong>{period_label}</strong> (cotisation exigible le {due_date_label}), détaillant pour chaque unité le solde précédent, la cotisation du mois et le montant à payer.
       </p>
-      <h3 style="margin-top: 0; margin-bottom: 14px; font-size: 16px; color: #1a73e8;">📊 Récapitulatif par Unité</h3>
+      <h3 style="margin-top: 0; margin-bottom: 14px; font-size: 16px; color: #1a73e8;">📊 Récapitulatif par Unité — {period_label}</h3>
       {units_html_blocks}
       <div style="margin-top: 25px; font-size: 13px; color: #666666; border-top: 1px solid #eeeeee; padding-top: 15px;">
         Syndicat des copropriétaires du 503, 505 et 507, rue Rougemont, Longueuil.
