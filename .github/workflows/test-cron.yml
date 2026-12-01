@@ -1,0 +1,12 @@
+name: Test Cron
+
+on:
+  schedule:
+    - cron: '38,48,58 * * * *'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: date -u
