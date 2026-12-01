@@ -14,7 +14,7 @@
                 "ben amar",
                 "briceno"
             ],
-            "solde_courant": 11.48,
+            "solde_courant": 155.48,
             "exceptions_depots": [
                 {
                     "date": "Jun 2, 2026",
@@ -34,7 +34,7 @@
                 "tagiyev",
                 "ianisevscaia"
             ],
-            "solde_courant": -70.66,
+            "solde_courant": 49.34,
             "exceptions_depots": []
         },
         "507": {
@@ -49,7 +49,7 @@
                 "nicolai",
                 "parnic"
             ],
-            "solde_courant": 816.0,
+            "solde_courant": 952.0,
             "exceptions_depots": [],
             "purchases": []
         }
