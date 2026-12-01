@@ -2,7 +2,7 @@ name: Test Cron
 
 on:
   schedule:
-    - cron: '38,48,58 * * * *'
+    - cron: '15,38,48,58 * * * *'
   workflow_dispatch:
 
 jobs:
